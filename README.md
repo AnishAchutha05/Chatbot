@@ -23,8 +23,8 @@ It is designed as a **localhost project** (no cloud deployment required) and use
 - **Real-time streaming responses** (SSE)
 - **Conversation persistence** (saved in PostgreSQL)
 - **Provider settings UI** (configure your own API keys)
-  - Chat providers supported: OpenAI, Gemini, Anthropic, OpenRouter
-  - Gemini is used for embeddings in this project setup
+  - **Chat providers supported:** OpenAI, Google Gemini, Anthropic (Claude), OpenRouter
+  - **Embeddings (RAG retrieval) in this setup:** Google Gemini (`gemini-embedding-001`, 1536 dims) using your configured Gemini API key
 - **Optional web search** (Tavily) via toggle (for general/current info when enabled)
 - **Memory tools** (existing agent tools) kept separate from academic FAQ knowledge
 
