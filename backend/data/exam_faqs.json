@@ -1,0 +1,112 @@
+[
+  {
+    "id": "faq-reg-001",
+    "question": "How do I register for semester-end examinations?",
+    "answer": "This is an illustrative sample answer (not official). Typically, students register for semester-end examinations through the institution's examination portal during the announced registration window, verify their subjects, pay the required fee if applicable, and submit the form before the deadline. Confirm the exact steps, dates, and fee details from your institution's official examination notice.",
+    "category": "Examination Registration",
+    "keywords": ["registration", "exam form", "semester end", "apply"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-elig-001",
+    "question": "What is the minimum attendance required to be eligible for exams?",
+    "answer": "This is an illustrative sample answer (not official). Many institutions require a minimum attendance percentage (often around 75%) to be eligible for semester-end examinations, but the exact requirement can vary by program and regulation. Check your institution's official attendance/eligibility policy for the applicable rule.",
+    "category": "Attendance and Eligibility",
+    "keywords": ["attendance", "eligibility", "75%", "eligible"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-cie-001",
+    "question": "What is CIE?",
+    "answer": "This is an illustrative sample answer (not official). CIE usually means Continuous Internal Evaluation. It refers to assessments conducted during the semester (such as internal tests, assignments, quizzes, or lab evaluations) that contribute to the final course assessment. The exact components and weightage depend on your institution's regulations.",
+    "category": "Internal Assessments (CIE)",
+    "keywords": ["CIE", "internal assessment", "continuous internal evaluation", "marks"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-see-001",
+    "question": "What is SEE?",
+    "answer": "This is an illustrative sample answer (not official). SEE usually means Semester-End Examination. It is the formal examination conducted at the end of a semester to evaluate a student's understanding of the course. The format, duration, and weightage are defined by the institution's academic regulations.",
+    "category": "Semester-End Examinations (SEE)",
+    "keywords": ["SEE", "semester end exam", "final exam"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-cie-see-001",
+    "question": "What is the difference between CIE and SEE?",
+    "answer": "This is an illustrative sample answer (not official). CIE (Continuous Internal Evaluation) happens during the semester through internal assessments like tests, assignments, or quizzes. SEE (Semester-End Examination) happens at the end of the semester as a formal exam. CIE measures ongoing performance, while SEE measures end-of-semester performance. The exact weightage and rules depend on official regulations.",
+    "category": "Internal Assessments (CIE)",
+    "keywords": ["CIE", "SEE", "difference", "internal", "semester end"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-tt-001",
+    "question": "Where can I find the examination timetable?",
+    "answer": "This is an illustrative sample answer (not official). Examination timetables are usually published on the institution's official examination portal or notice board. Students should check the official source regularly for updates or revisions. Confirm the final timetable from the official notification for your program and semester.",
+    "category": "Examination Timetable",
+    "keywords": ["timetable", "schedule", "exam dates", "time table"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-hall-001",
+    "question": "Where can I obtain my examination hall ticket?",
+    "answer": "This is an illustrative sample answer (not official). Hall tickets/admit cards are commonly made available through the official student or examination portal after eligibility and registration requirements are met. Students may need to download and print it before the exam. Verify the exact process with your institution's examination office or portal.",
+    "category": "Hall Tickets",
+    "keywords": ["hall ticket", "admit card", "download", "exam"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-res-001",
+    "question": "How can I check my exam results?",
+    "answer": "This is an illustrative sample answer (not official). Results are usually published on the institution's official results/examination portal. Students can log in using their registration/USN/roll number and view or download the result. Check the official portal for the correct result publication date and access instructions.",
+    "category": "Results and Grading",
+    "keywords": ["results", "grades", "marks", "scorecard"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-reval-001",
+    "question": "How can I apply for revaluation?",
+    "answer": "This is an illustrative sample answer (not official). Revaluation typically involves applying through the official examination portal within the announced deadline after results are published, selecting the subject(s), and paying the prescribed fee. The exact eligibility, fee, and timeline depend on official university regulations. Always follow the official notification for your exam cycle.",
+    "category": "Revaluation",
+    "keywords": ["revaluation", "rechecking", "marks", "apply"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-supp-001",
+    "question": "What is a supplementary examination?",
+    "answer": "This is an illustrative sample answer (not official). A supplementary examination is an additional exam opportunity for students who did not pass or could not clear a course in the regular attempt, subject to institutional rules. Eligibility, schedule, and fees are defined by official regulations and notifications.",
+    "category": "Supplementary Examinations",
+    "keywords": ["supplementary", "backlog", "makeup exam", "failed"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  },
+  {
+    "id": "faq-regl-001",
+    "question": "Where can I find the academic regulations for my batch?",
+    "answer": "This is an illustrative sample answer (not official). Academic regulations are usually published by the university/college on the official website or academic office portal. Students should refer to the regulation year applicable to their admission batch. For the correct document, consult the official academic regulations section or your department/academic office.",
+    "category": "Academic Regulations",
+    "keywords": ["regulations", "rules", "batch", "syllabus", "policy"],
+    "source": "Sample/illustrative FAQ (replace with official university source)",
+    "regulation_year": null,
+    "is_active": true
+  }
+]
