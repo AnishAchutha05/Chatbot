@@ -72,8 +72,8 @@ class Memory(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
     workspace_id: Mapped[str] = mapped_column(String(128), ForeignKey("workspaces.id", ondelete="CASCADE"), nullable=False, index=True)
     content: Mapped[str] = mapped_column(Text, nullable=False)
-    # Dimension must match configured embedding model (local MiniLM = 384).
-    embedding = mapped_column(Vector(1536), nullable=False)
+    # Dimension must match configured embedding model (MiniLM-L6-v2 = 384).
+    embedding = mapped_column(Vector(384), nullable=False)
     metadata_json: Mapped[dict | None] = mapped_column("metadata", JSONB, nullable=True)
     source_conversation_id: Mapped[str | None] = mapped_column(String(36), ForeignKey("conversations.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, nullable=False)
@@ -111,8 +111,8 @@ class ExamFAQ(Base):
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=uuid_str)
     question: Mapped[str] = mapped_column(Text, nullable=False)
     answer: Mapped[str] = mapped_column(Text, nullable=False)
-    # Dimension must match configured embedding model (local MiniLM = 384).
-    embedding = mapped_column(Vector(1536), nullable=False)
+    # Dimension must match configured embedding model (MiniLM-L6-v2 = 384).
+    embedding = mapped_column(Vector(384), nullable=False)
     category: Mapped[str] = mapped_column(String(100), nullable=False)  # subject/category (compat)
     keywords: Mapped[list | None] = mapped_column(JSONB, nullable=True)
     source: Mapped[str | None] = mapped_column(String(500), nullable=True)

@@ -110,9 +110,9 @@ export function SettingsModal({
           </button>
         </div>
 
-        <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <div className="flex min-h-0 flex-1 flex-col overflow-y-auto md:flex-row md:overflow-hidden">
           {/* Left: providers */}
-          <div className="border-b border-[#3C4043] p-5 md:w-[320px] md:border-b-0 md:border-r">
+          <div className="min-h-0 overflow-y-auto border-b border-[#3C4043] p-5 md:w-[320px] md:shrink-0 md:border-b-0 md:border-r">
             <div className="mb-3 flex items-center gap-2">
               <Shield size={15} className="text-[#FF0090]" />
               <h3 className="text-sm font-medium text-white/90">Providers</h3>
@@ -125,7 +125,7 @@ export function SettingsModal({
               onSelect={setSelectedProviderId}
             />
             <p className="mt-4 text-xs leading-relaxed text-white/40">
-              API keys are kept in memory for this demo session only and are never saved to local storage.
+              Provider keys are validated and saved on the backend for this workspace (encrypted at rest). The raw key is not stored in browser local storage.
             </p>
           </div>
 
@@ -239,14 +239,14 @@ export function SettingsModal({
                           : "bg-[#FF0090] text-white hover:bg-[#ff1fa0] shadow-glow-sm"
                       )}
                     >
-                      {tavilyConfig.status === "validating" ? "Validating..." : tavilyConfig.status === "valid" ? "Update key" : "Validate & save"}
+                      {tavilyConfig.status === "validating" ? "Validating..." : tavilyConfig.status === "valid" ? "Replace key" : "Validate & save"}
                     </button>
 
                     <div className="min-h-[20px]">
                       {tavilyConfig.status === "unconfigured" && (
                         <p className="flex items-center gap-2 text-sm text-white/45">
                           <Info size={15} className="text-white/35" />
-                          Not configured. Add a Tavily key to validate and enable web search.
+                          Not configured. Add a Tavily key to validate and enable web search. (You can also do this via workspace Settings; .env is optional fallback.)
                         </p>
                       )}
                       {tavilyConfig.status === "validating" && (
@@ -258,7 +258,9 @@ export function SettingsModal({
                       {tavilyConfig.status === "valid" && (
                         <p className="flex items-center gap-2 text-sm text-[#4ADE80]">
                           <CheckCircle2 size={15} />
-                          Tavily key validated and saved. Web search can be enabled per message.
+                          {tavilyConfig.apiKey.trim().length === 0
+                            ? "Tavily key saved on server. Enter a new key to replace it."
+                            : "Tavily key validated and saved. Web search can be enabled per message."}
                         </p>
                       )}
                       {tavilyConfig.status === "invalid" && (

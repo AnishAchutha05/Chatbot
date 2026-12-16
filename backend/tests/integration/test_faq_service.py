@@ -6,7 +6,7 @@ from app.services.faq_service import FAQService
 
 
 def _vec(seed: float) -> list[float]:
-    v = [0.0] * 1536
+    v = [0.0] * 384
     v[0] = seed
     v[1] = 1.0 - abs(seed)
     return v
@@ -16,9 +16,6 @@ def _vec(seed: float) -> list[float]:
 async def test_faq_search_returns_relevant_active_faq(db_session, monkeypatch):
     svc = FAQService()
 
-    async def fake_get_key(self, session, workspace_id):
-        return "fake-key"
-
     async def fake_embed(text: str, **kwargs):
         tl = text.lower()
         if "revaluation" in tl:
@@ -27,7 +24,6 @@ async def test_faq_search_returns_relevant_active_faq(db_session, monkeypatch):
             return _vec(0.5)
         return _vec(0.01)
 
-    monkeypatch.setattr(FAQService, "_get_embedding_api_key", fake_get_key)
     from app.services import faq_service as mod
     monkeypatch.setattr(mod.embedding_service, "embed_query", fake_embed)
     monkeypatch.setattr(mod.embedding_service, "embed_document", fake_embed)

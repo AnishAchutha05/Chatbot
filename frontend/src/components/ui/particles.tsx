@@ -122,6 +122,18 @@ export const Particles: React.FC<ParticlesProps> = ({
 
     window.addEventListener("resize", handleResize)
 
+    // Also observe container size changes (e.g. sidebar open/close) since window resize may not fire.
+    let resizeObserver: ResizeObserver | null = null
+    if (typeof ResizeObserver !== "undefined" && canvasContainerRef.current) {
+      resizeObserver = new ResizeObserver(() => {
+        if (resizeTimeout.current) clearTimeout(resizeTimeout.current)
+        resizeTimeout.current = setTimeout(() => {
+          initCanvasRef.current()
+        }, 50)
+      })
+      resizeObserver.observe(canvasContainerRef.current)
+    }
+
     return () => {
       if (rafID.current != null) {
         window.cancelAnimationFrame(rafID.current)
@@ -130,6 +142,7 @@ export const Particles: React.FC<ParticlesProps> = ({
         clearTimeout(resizeTimeout.current)
       }
       window.removeEventListener("resize", handleResize)
+      resizeObserver?.disconnect()
     }
   }, [color])
 
@@ -143,7 +156,6 @@ export const Particles: React.FC<ParticlesProps> = ({
 
   const initCanvas = () => {
     resizeCanvas()
-    drawParticles()
   }
 
   const onMouseMove = () => {
@@ -162,20 +174,37 @@ export const Particles: React.FC<ParticlesProps> = ({
 
   const resizeCanvas = () => {
     if (canvasContainerRef.current && canvasRef.current && context.current) {
-      canvasSize.current.w = canvasContainerRef.current.offsetWidth
-      canvasSize.current.h = canvasContainerRef.current.offsetHeight
+      const newW = canvasContainerRef.current.offsetWidth
+      const newH = canvasContainerRef.current.offsetHeight
+      if (newW <= 0 || newH <= 0) return
 
-      canvasRef.current.width = canvasSize.current.w * dpr
-      canvasRef.current.height = canvasSize.current.h * dpr
-      canvasRef.current.style.width = `${canvasSize.current.w}px`
-      canvasRef.current.style.height = `${canvasSize.current.h}px`
-      context.current.scale(dpr, dpr)
+      const sizeChanged =
+        newW !== canvasSize.current.w || newH !== canvasSize.current.h
+      if (!sizeChanged && circles.current.length > 0) return
 
-      // Clear existing particles and create new ones with exact quantity
-      circles.current = []
-      for (let i = 0; i < quantity; i++) {
-        const circle = circleParams()
-        drawCircle(circle)
+      canvasSize.current.w = newW
+      canvasSize.current.h = newH
+
+      canvasRef.current.width = Math.floor(newW * dpr)
+      canvasRef.current.height = Math.floor(newH * dpr)
+      canvasRef.current.style.width = "100%"
+      canvasRef.current.style.height = "100%"
+      // Reset transform before applying DPR scale to avoid cumulative scaling on repeated resizes.
+      context.current.setTransform(dpr, 0, 0, dpr, 0, 0)
+
+      // Preserve existing particles on resize to avoid flicker/glitch during sidebar transitions.
+      // Only create the initial particle set when empty.
+      if (circles.current.length === 0) {
+        for (let i = 0; i < quantity; i++) {
+          const circle = circleParams()
+          drawCircle(circle)
+        }
+      } else {
+        // Ensure particles stay within bounds after shrink.
+        circles.current.forEach((circle) => {
+          if (circle.x > newW) circle.x = Math.random() * newW
+          if (circle.y > newH) circle.y = Math.random() * newH
+        })
       }
     }
   }
@@ -319,7 +348,7 @@ export const Particles: React.FC<ParticlesProps> = ({
       aria-hidden="true"
       {...props}
     >
-      <canvas ref={canvasRef} className="size-full" />
+      <canvas ref={canvasRef} className="absolute inset-0 h-full w-full" />
     </div>
   )
 }

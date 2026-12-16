@@ -73,7 +73,7 @@ export function ApiKeyInput({
           )}
         >
           {isValidating && <Loader2 size={15} className="animate-spin" />}
-          {isValidating ? "Validating..." : isValid ? "Update key" : "Validate & save"}
+          {isValidating ? "Validating..." : isValid ? "Replace key" : "Validate & save"}
         </button>
 
         <div className="min-h-[20px]">
@@ -92,7 +92,9 @@ export function ApiKeyInput({
           {isValid && (
             <p className="flex items-center gap-2 text-sm text-[#4ADE80]">
               <CheckCircle2 size={15} />
-              Key validated and saved. You can now select a model.
+              {config.apiKey.trim().length === 0
+                ? "Key saved on server. Enter a new key to replace it."
+                : "Key validated and saved. You can now select a model."}
             </p>
           )}
           {isInvalid && (

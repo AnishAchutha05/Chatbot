@@ -16,7 +16,6 @@ if str(BACKEND_DIR) not in sys.path:
 
 from app.db.models import ExamFAQ  # noqa: E402
 from app.db.session import AsyncSessionLocal  # noqa: E402
-from app.services.credential_service import credential_service  # noqa: E402
 from app.services.embedding_service import embedding_service  # noqa: E402
 
 REQUIRED_FIELDS = {
@@ -58,17 +57,6 @@ def validate_dataset(data: list[dict]) -> list[str]:
     return errors
 
 
-async def get_gemini_api_key(workspace_id: str) -> str:
-    async with AsyncSessionLocal() as session:
-        key = await credential_service.get_provider_key(session, workspace_id, "gemini")
-    if not key:
-        raise RuntimeError(
-            f"No Gemini API key configured for workspace '{workspace_id}'. "
-            "Configure Gemini in app Settings first."
-        )
-    return key
-
-
 async def seed(path: Path, workspace_id: str, dry_run: bool = False) -> int:
     data = json.loads(path.read_text())
     if not isinstance(data, list):
@@ -81,7 +69,6 @@ async def seed(path: Path, workspace_id: str, dry_run: bool = False) -> int:
             print(f"- {e}")
         return 1
 
-    api_key = None if dry_run else await get_gemini_api_key(workspace_id)
     ok = updated = inserted = failed = 0
 
     for rec in data:
@@ -118,7 +105,7 @@ async def seed(path: Path, workspace_id: str, dry_run: bool = False) -> int:
                 f"Question: {question}\nAnswer: {answer}\nExplanation: {explanation or ''}\n"
                 f"Example: {example or ''}\nKeywords: {', '.join(map(str, keywords))}"
             )
-            embedding = await embedding_service.embed_document(embed_text, api_key=api_key)
+            embedding = await embedding_service.embed_document(embed_text)
 
             async with AsyncSessionLocal() as session:
                 existing = await session.get(ExamFAQ, faq_id)
@@ -150,7 +137,7 @@ async def seed(path: Path, workspace_id: str, dry_run: bool = False) -> int:
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Seed academic FAQs into PostgreSQL (Gemini embeddings).")
+    parser = argparse.ArgumentParser(description="Seed academic FAQs into PostgreSQL (HF/local embeddings).")
     parser.add_argument("--file", default=str(BACKEND_DIR / "data" / "academic_faqs.json"))
     parser.add_argument("--workspace-id", default="local-workspace")
     parser.add_argument("--dry-run", action="store_true")

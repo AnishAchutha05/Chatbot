@@ -8,7 +8,6 @@ from sqlalchemy import func, select
 
 from app.db.models import ExamFAQ
 from app.db.session import AsyncSessionLocal
-from app.services.credential_service import credential_service
 from app.services.embedding_service import embedding_service
 
 logger = logging.getLogger(__name__)
@@ -18,7 +17,7 @@ DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "academic_faqs.json"
 
 async def seed_academic_faqs_if_empty(workspace_id: str = "local-workspace") -> dict:
     """Seed academic FAQs on startup when table is empty.
-    Requires Gemini API key configured for the workspace (for embeddings).
+    Uses the configured embedding service (local/HF MiniLM by default).
     Safe to call repeatedly (no-op when data exists).
     """
     async with AsyncSessionLocal() as session:
@@ -30,17 +29,6 @@ async def seed_academic_faqs_if_empty(workspace_id: str = "local-workspace") -> 
         logger.warning("Academic FAQ dataset not found at %s", DATA_PATH)
         return {"seeded": False, "reason": "dataset_missing"}
 
-    # Need Gemini key for embeddings
-    async with AsyncSessionLocal() as session:
-        api_key = await credential_service.get_provider_key(session, workspace_id, "gemini")
-    if not api_key:
-        logger.warning(
-            "Academic FAQs not seeded: Gemini API key not configured for workspace '%s'. "
-            "Configure Gemini in Settings, then restart or run the seed script.",
-            workspace_id,
-        )
-        return {"seeded": False, "reason": "missing_gemini_key"}
-
     data = json.loads(DATA_PATH.read_text())
     inserted = failed = 0
     for rec in data:
@@ -51,7 +39,7 @@ async def seed_academic_faqs_if_empty(workspace_id: str = "local-workspace") -> 
                 f"Explanation: {rec.get('explanation') or ''}\nExample: {rec.get('example') or ''}\n"
                 f"Keywords: {', '.join(map(str, rec.get('keywords') or []))}"
             )
-            embedding = await embedding_service.embed_document(embed_text, api_key=api_key)
+            embedding = await embedding_service.embed_document(embed_text)
             async with AsyncSessionLocal() as session:
                 existing = await session.get(ExamFAQ, rec["id"])
                 if existing:

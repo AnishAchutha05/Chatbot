@@ -9,8 +9,8 @@ from app.services.memory_service import PgVectorMemoryService
 
 
 def _vec(seed: float) -> list[float]:
-    # Deterministic 1536-dim vector (Gemini embedding-001 configured)
-    v = [0.0] * 1536
+    # Deterministic 384-dim vector (MiniLM-L6-v2)
+    v = [0.0] * 384
     v[0] = seed
     v[1] = 1.0 - abs(seed)
     return v
@@ -73,16 +73,12 @@ async def test_conversation_delete_cascades_messages(db_session):
 async def test_memory_store_and_retrieve_workspace_scoped(db_session, monkeypatch):
     svc = PgVectorMemoryService()
 
-    async def fake_get_key(self, session, workspace_id):
-        return "fake-key"
-
     async def fake_embed(text: str, **kwargs):
         tl = text.lower()
         if "postgres" in tl or "pg" in tl or "database" in tl:
             return _vec(0.99)
         return _vec(0.01)
 
-    monkeypatch.setattr(PgVectorMemoryService, "_get_embedding_api_key", fake_get_key)
     from app.services import memory_service as mem_mod
     monkeypatch.setattr(mem_mod.embedding_service, "embed_document", fake_embed)
     monkeypatch.setattr(mem_mod.embedding_service, "embed_query", fake_embed)

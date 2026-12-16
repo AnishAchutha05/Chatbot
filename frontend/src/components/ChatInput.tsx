@@ -65,7 +65,7 @@ export function ChatInput({
         value={value}
         onChange={(e) => setValue(e.target.value)}
         onKeyDown={handleKeyDown}
-        placeholder="What do you want to build today?"
+        placeholder="Ask a study question..."
         rows={1}
         disabled={disabled}
         className={cn(

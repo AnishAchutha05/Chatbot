@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 from typing import Any, AsyncIterator
 
 from langchain.agents import AgentExecutor, create_tool_calling_agent
@@ -12,6 +13,8 @@ from app.agent.tools.memory import make_memory_tools
 from app.agent.tools.web_search import SourceCollector, make_web_search_tool
 from app.schemas.common import ProviderName
 from app.services.provider_service import provider_service
+
+logger = logging.getLogger(__name__)
 
 
 async def build_agent_executor(
@@ -66,105 +69,121 @@ async def stream_agent_response(
     web_search_enabled: bool,
 ) -> AsyncIterator[dict[str, Any]]:
     """
-    Yields normalized event dicts:
-      {"type":"status"|"tool_start"|"tool_end"|"token"|"final"|"error", ...}
+    Deterministic RAG chat (no Gemini tool-calling dependency).
+    1) Retrieve relevant FAQ context from vector DB.
+    2) Stream LLM answer with context.
     """
-    source_collector = SourceCollector()
-    executor = await build_agent_executor(
-        session=session,
-        session_factory=session_factory,
-        workspace_id=workspace_id,
-        user_id=user_id,
-        provider=provider,
-        model=model,
-        web_search_enabled=web_search_enabled,
-        source_collector=source_collector,
-    )
-
-    # Convert chat history to LangChain messages for the prompt placeholder.
-    from langchain_core.messages import AIMessage, HumanMessage
-    lc_history = []
-    for item in chat_history:
-        role = item.get("role")
-        content = item.get("content", "")
-        if not content:
-            continue
-        if role == "user":
-            lc_history.append(HumanMessage(content=content))
-        elif role == "assistant":
-            lc_history.append(AIMessage(content=content))
+    from langchain_core.messages import AIMessage, HumanMessage, SystemMessage
+    from app.services.faq_service import faq_service
 
     final_text_parts: list[str] = []
     tool_names_used: list[str] = []
-    final_output = ""
+    sources: list[dict[str, Any]] = []
 
     try:
-        async for event in executor.astream_events(
-            {"input": message, "chat_history": lc_history},
-            version="v2",
-        ):
-            kind = event.get("event")
-            name = event.get("name", "")
+        # 1) Vector DB retrieval (academic FAQ)
+        yield {"type": "status", "message": "Searching academic knowledge base..."}
+        tool_names_used.append("search_academic_faqs")
+        faq_context = ""
+        try:
+            async with session_factory() as faq_session:
+                results = await faq_service.search_faqs(
+                    session=faq_session,
+                    workspace_id=workspace_id,
+                    query=message,
+                    limit=5,
+                )
+            if results:
+                lines = []
+                for i, r in enumerate(results, start=1):
+                    label = r.subject or r.category
+                    lines.append(
+                        f"{i}. [{label} | {r.topic or 'General'}] Q: {r.question}\nA: {r.answer}"
+                        + (f"\nExplanation: {r.explanation}" if r.explanation else "")
+                        + (f"\nExample: {r.example}" if r.example else "")
+                    )
+                    sources.append({
+                        "title": f"[{label}] {r.question}",
+                        "url": "",
+                        "snippet": (r.answer[:300] + ("..." if len(r.answer) > 300 else "")),
+                        "source_type": "academic_faq",
+                        "category": label,
+                        "question": r.question,
+                        "source": r.source or r.source_type or "Simulated educational content",
+                    })
+                faq_context = "\n\nRelevant academic knowledge base entries (use as primary reference):\n" + "\n\n".join(lines)
+        except Exception as e:
+            logger.warning("FAQ retrieval failed: %s", str(e)[:300])
+            faq_context = "\n\n[Academic knowledge base retrieval failed for this request.]"
 
-            if kind == "on_tool_start":
-                tool_name = event.get("name") or "tool"
-                tool_names_used.append(tool_name)
-                yield {"type": "tool_start", "tool": tool_name}
-                if tool_name == "web_search":
-                    yield {"type": "status", "message": "Searching the web..."}
-                elif tool_name == "retrieve_memory":
-                    yield {"type": "status", "message": "Checking memories..."}
-                elif tool_name == "store_memory":
-                    yield {"type": "status", "message": "Saving memory..."}
-                elif tool_name in {"search_exam_faqs", "search_academic_faqs"}:
-                    yield {"type": "status", "message": "Searching academic knowledge base..."}
+        # 1b) Optional web search (deterministic, no tool-calling)
+        web_context = ""
+        if web_search_enabled:
+            yield {"type": "status", "message": "Searching the web..."}
+            tool_names_used.append("web_search")
+            from app.services.tavily_service import tavily_service
+            async with session_factory() as tavily_session:
+                web_results = await tavily_service.search(tavily_session, workspace_id, message, max_results=5)
+            if web_results:
+                web_lines = []
+                for i, item in enumerate(web_results, start=1):
+                    title = item.get("title") or "Source"
+                    url = item.get("url") or ""
+                    snippet = item.get("snippet") or ""
+                    web_lines.append(f"{i}. {title}\nURL: {url}\nSnippet: {snippet}")
+                    sources.append({
+                        "title": title,
+                        "url": url,
+                        "snippet": snippet,
+                        "source_type": "web",
+                    })
+                web_context = "\n\nWeb search results (use when helpful and cite sources):\n" + "\n\n".join(web_lines)
 
-            elif kind == "on_tool_end":
-                tool_name = event.get("name") or "tool"
-                yield {"type": "tool_end", "tool": tool_name}
+        # 2) LLM answer (direct, no tool-calling)
+        llm = await provider_service.get_configured_model(session, workspace_id, provider, model)
+        system = SYSTEM_PROMPT + "\n\nYou will be given retrieved academic knowledge base entries and/or web search results when available. Use them when relevant. If the user asks to list stored FAQ questions for a subject, use the retrieved entries and be explicit if only top matching entries are available."
+        msgs = [SystemMessage(content=system)]
+        for item in chat_history:
+            role = item.get("role")
+            content = item.get("content", "")
+            if not content:
+                continue
+            if role == "user":
+                msgs.append(HumanMessage(content=content))
+            elif role == "assistant":
+                msgs.append(AIMessage(content=content))
+        msgs.append(HumanMessage(content=message + faq_context + web_context))
 
-            elif kind == "on_chat_model_stream":
-                chunk = event.get("data", {}).get("chunk")
-                content = getattr(chunk, "content", None)
-                if isinstance(content, str) and content:
-                    # Only stream agent output tokens (not tool-call chunks noise)
-                    # For tool calling models, content may be empty when tool_calls are present.
-                    final_text_parts.append(content)
-                    yield {"type": "token", "content": content}
-                elif isinstance(content, list):
-                    # Some providers return structured content blocks.
-                    for block in content:
-                        if isinstance(block, dict) and block.get("type") == "text":
-                            text = block.get("text", "")
-                            if text:
-                                final_text_parts.append(text)
-                                yield {"type": "token", "content": text}
+        async for chunk in llm.astream(msgs):
+            content = getattr(chunk, "content", None)
+            if isinstance(content, str) and content:
+                final_text_parts.append(content)
+                yield {"type": "token", "content": content}
+            elif isinstance(content, list):
+                for block in content:
+                    if isinstance(block, dict) and block.get("type") == "text":
+                        text = block.get("text", "")
+                        if text:
+                            final_text_parts.append(text)
+                            yield {"type": "token", "content": text}
 
-            elif kind == "on_chain_end" and event.get("name") == "AgentExecutor":
-                out = event.get("data", {}).get("output")
-                if isinstance(out, str):
-                    final_output = out
-                elif isinstance(out, dict) and isinstance(out.get("output"), str):
-                    final_output = out["output"]
-
-        final_text = "".join(final_text_parts).strip() or final_output.strip()
+        final_text = "".join(final_text_parts).strip()
         yield {
             "type": "final",
             "content": final_text,
-            "sources": source_collector.sources,
+            "sources": sources,
             "tool_usage": tool_names_used,
         }
     except Exception as e:
-        # Do not leak raw internals/keys.
         msg = str(e)
-        safe = "The request could not be completed."
         lower = msg.lower()
+        logger.exception("Chat stream failed (provider=%s model=%s)", provider, model)
+
+        safe = f"Chat error: {msg[:500]}"
         if "invalid api key" in lower or "unauthorized" in lower or "401" in lower or "403" in lower:
             safe = "Provider authentication failed. Check the configured API key."
-        elif "rate limit" in lower or "429" in lower:
-            safe = "Rate limit exceeded. Please try again later."
-        elif "timeout" in lower:
-            safe = "The request timed out. Please try again."
-        elif "tavily" in lower:
-            safe = "Web search failed. Check Tavily configuration and try again."
+        elif "rate limit" in lower or "429" in lower or "resource_exhausted" in lower or "quota" in lower:
+            safe = "Rate limit/quota exceeded for the selected model. Please try again later or choose a different model."
+        elif "not found" in lower and "model" in lower:
+            safe = "The selected model is not available for this API key/provider. Please choose a different model in Settings."
         yield {"type": "error", "code": "CHAT_ERROR", "message": safe}

@@ -57,15 +57,18 @@ class GeminiProvider(ProviderAdapter):
         return unique
 
     def create_chat_model(self, *, api_key: str, model: str, streaming: bool = True, **kwargs: Any) -> ChatGoogleGenerativeAI:
-        return ChatGoogleGenerativeAI(
-            google_api_key=api_key,
-            model=model,
-            streaming=streaming,
-            timeout=60,
-            max_retries=2,
-            # Disable thinking to avoid thought_signature tool-calling issues with Gemini 2.5 models.
-            thinking_budget=0,
-        )
+        params: dict[str, Any] = {
+            "google_api_key": api_key,
+            "model": model,
+            "streaming": streaming,
+            "timeout": 60,
+            "max_retries": 2,
+        }
+        # For Gemini 2.5 models, disabling thinking avoids thought_signature tool-call issues.
+        # Gemini 3.x models may reject thinking_budget=0 as an invalid argument, so only set it for 2.5.
+        if "2.5" in model:
+            params["thinking_budget"] = 0
+        return ChatGoogleGenerativeAI(**params)
 
     def _raise_for_status(self, resp: httpx.Response, default_message: str) -> None:
         if resp.status_code == 200:

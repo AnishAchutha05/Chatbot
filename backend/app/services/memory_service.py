@@ -9,7 +9,6 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from app.core.config import settings
 from app.core.exceptions import ConfigurationError
 from app.db.models import Memory, Workspace
-from app.services.credential_service import credential_service
 from app.services.embedding_service import embedding_service
 
 
@@ -38,17 +37,6 @@ class PgVectorMemoryService:
             session.add(Workspace(id=workspace_id, name=workspace_id))
             await session.flush()
 
-    async def _get_embedding_api_key(self, session: AsyncSession, workspace_id: str) -> str:
-        provider = (settings.default_embedding_provider or "gemini").strip().lower()
-        provider_key_name = "gemini" if provider in {"gemini", "google", "local"} else provider
-        api_key = await credential_service.get_provider_key(session, workspace_id, provider_key_name)  # type: ignore[arg-type]
-        if not api_key:
-            raise ConfigurationError(
-                f"Gemini API key is not configured for workspace '{workspace_id}'. "
-                "Configure Gemini in Settings (used for embeddings)."
-            )
-        return api_key
-
     async def store_memory(self, *, session: AsyncSession, workspace_id: str, user_id: str, content: str, metadata: dict[str, Any] | None = None) -> MemoryRecord:
         clean = (content or "").strip()
         if not clean:
@@ -61,8 +49,7 @@ class PgVectorMemoryService:
         if existing:
             return MemoryRecord(id=existing.id, content=existing.content, metadata=existing.metadata_json)
 
-        api_key = await self._get_embedding_api_key(session, workspace_id)
-        vector = await embedding_service.embed_document(clean, api_key=api_key)
+        vector = await embedding_service.embed_document(clean)
 
         rec = Memory(
             workspace_id=workspace_id,
@@ -80,8 +67,7 @@ class PgVectorMemoryService:
         if not q:
             return []
         await self._ensure_workspace(session, workspace_id)
-        api_key = await self._get_embedding_api_key(session, workspace_id)
-        query_vector = await embedding_service.embed_query(q, api_key=api_key)
+        query_vector = await embedding_service.embed_query(q)
 
         top_k = min(limit or settings.memory_top_k, settings.memory_top_k)
         distance = Memory.embedding.cosine_distance(query_vector)

@@ -17,14 +17,14 @@ It is designed as a **localhost project** (no cloud deployment required) and use
 - **Definitions, examples, revision notes, summaries, and practice help**
 - **Follow-up questions** using conversation history
 - **RAG (Retrieval-Augmented Generation)** over an academic FAQ knowledge base:
-  - Gemini embeddings (`gemini-embedding-001`, 1536 dims)
+  - HF/local embeddings (`sentence-transformers/all-MiniLM-L6-v2`, 384 dims) for FAQ retrieval
   - PostgreSQL + pgvector similarity search
   - Retrieved sources shown in the UI
 - **Real-time streaming responses** (SSE)
 - **Conversation persistence** (saved in PostgreSQL)
 - **Provider settings UI** (configure your own API keys)
   - **Chat providers supported:** OpenAI, Google Gemini, Anthropic (Claude), OpenRouter
-  - **Embeddings (RAG retrieval) in this setup:** Google Gemini (`gemini-embedding-001`, 1536 dims) using your configured Gemini API key
+  - **Embeddings (RAG retrieval) in this setup:** Hugging Face `sentence-transformers/all-MiniLM-L6-v2` (384 dims) via `HF_TOKEN` (or local sentence-transformers if installed). Gemini is used for chat only.
 - **Optional web search** (Tavily) via toggle (for general/current info when enabled)
 - **Memory tools** (existing agent tools) kept separate from academic FAQ knowledge
 
@@ -34,8 +34,8 @@ It is designed as a **localhost project** (no cloud deployment required) and use
 
 **Frontend (Next.js/React/TS/Tailwind)**
 → **Backend (FastAPI + LangChain single agent, SSE)**
-→ **Gemini embeddings + pgvector retrieval** (`exam_faqs`)
-→ **Gemini chat model response**
+→ **HF/local MiniLM embeddings + pgvector retrieval** (`exam_faqs`)
+→ **Chat model response** (Gemini/OpenAI/Anthropic/OpenRouter)
 → **Frontend streaming UI**
 
 ### Main components
@@ -55,9 +55,11 @@ It is designed as a **localhost project** (no cloud deployment required) and use
 - **Docker + Docker Compose** (for PostgreSQL + pgvector)
 
 ### API keys (bring your own)
-- **Google Gemini API key** (required for this project’s default setup)
+- **Google Gemini API key** (recommended for chat in this setup)
   - Used for **chat generation** (Gemini provider)
-  - Used for **embeddings** (`gemini-embedding-001`) to seed/search the academic FAQ knowledge base
+- **Hugging Face token** (`HF_TOKEN`) (required for default embedding setup)
+  - Used for embeddings (`sentence-transformers/all-MiniLM-L6-v2`) to seed/search the academic FAQ knowledge base
+  - Put it in `backend/.env` as `HF_TOKEN=...` (do not commit it)
 - **Tavily API key** (optional, only if you want web search)
 
 ### Important: no keys are included
@@ -110,10 +112,11 @@ Edit `backend/.env` (minimum):
 DATABASE_URL=postgresql+asyncpg://aurora:aurora@localhost:5433/aurora_chat
 CREDENTIAL_ENCRYPTION_KEY=<generate-a-fernet-key>
 
-# Gemini-hosted embeddings (uses Gemini API key configured in Settings)
-DEFAULT_EMBEDDING_PROVIDER=gemini
-DEFAULT_EMBEDDING_MODEL=gemini-embedding-001
-EMBEDDING_DIMENSIONS=1536
+# Embeddings (Hugging Face Inference API; keeps embeddings off Gemini free tier)
+DEFAULT_EMBEDDING_PROVIDER=local
+DEFAULT_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+EMBEDDING_DIMENSIONS=384
+HF_TOKEN=your_hf_token_here
 ```
 
 Generate a Fernet key:
@@ -159,8 +162,9 @@ NEXT_PUBLIC_WORKSPACE_ID=local-workspace
 
 1. Open `http://localhost:3000`
 2. Go to **Settings**
-3. Add and validate your **Gemini API key**
+3. Add and validate your **Gemini API key** (for chat)
 4. Select a Gemini chat model
+5. Ensure `HF_TOKEN` is set in `backend/.env` (for embeddings)
 
 ### Recommended Gemini chat model (for tool-calling in this setup)
 - `gemini-2.5-flash-lite` (verified for tool-calling/RAG in this project setup)
@@ -172,11 +176,11 @@ NEXT_PUBLIC_WORKSPACE_ID=local-workspace
 ## Automatic FAQ seeding (on startup)
 
 The backend includes an **auto-seed on startup** check:
-- If `exam_faqs` is empty **and** a Gemini API key is configured for the workspace, the app will auto-seed `backend/data/academic_faqs.json`.
-- If no Gemini key is configured yet, startup will skip seeding and log a warning (the app still starts).
+- If `exam_faqs` is empty, the app will auto-seed `backend/data/academic_faqs.json` on startup (requires valid embedding config, e.g. `HF_TOKEN`).
+- If embedding config is missing/invalid, startup will skip seeding and log a warning (the app still starts).
 
 ### Manual seed (recommended / explicit)
-After configuring your Gemini key in Settings:
+After setting `HF_TOKEN` in `backend/.env` (and restarting backend if needed):
 ```bash
 cd backend
 source .venv/bin/activate
@@ -203,7 +207,7 @@ Expected:
 ## How to use
 
 1. Start DB, backend, frontend
-2. Configure Gemini key in Settings
+2. Configure Gemini key in Settings (chat) and set `HF_TOKEN` in `backend/.env` (embeddings)
 3. Pick a subject or use a suggested prompt
 4. Ask a question (e.g. “Explain photosynthesis”, “Solve 2x + 3 = 7 step by step”)
 5. Watch the response stream; sources from the academic knowledge base may appear under the answer
@@ -231,9 +235,9 @@ DATABASE_ECHO=false
 
 CREDENTIAL_ENCRYPTION_KEY=...
 
-DEFAULT_EMBEDDING_PROVIDER=gemini
-DEFAULT_EMBEDDING_MODEL=gemini-embedding-001
-EMBEDDING_DIMENSIONS=1536
+DEFAULT_EMBEDDING_PROVIDER=local
+DEFAULT_EMBEDDING_MODEL=sentence-transformers/all-MiniLM-L6-v2
+EMBEDDING_DIMENSIONS=384
 
 MEMORY_TOP_K=5
 MEMORY_SIMILARITY_THRESHOLD=0.45
@@ -269,8 +273,8 @@ npm run build
 ## Troubleshooting
 
 - **Docker permission denied**: add your user to `docker` group or run with appropriate permissions.
-- **No answers / retrieval not working**: ensure Gemini key is configured and academic FAQs are seeded.
-- **Embedding/seed fails**: confirm Gemini key is valid and `CREDENTIAL_ENCRYPTION_KEY` is set.
+- **No answers / retrieval not working**: ensure Gemini chat key is configured, `HF_TOKEN` is set for embeddings, and academic FAQs are seeded.
+- **Embedding/seed fails**: confirm `HF_TOKEN` is valid, embedding model/dimensions match (`384` for MiniLM-L6-v2), and `CREDENTIAL_ENCRYPTION_KEY` is set.
 - **Model/tool-call error**: try `gemini-2.5-flash-lite`.
 - **CORS issues**: confirm `FRONTEND_ORIGIN` in backend `.env` matches frontend URL.
 

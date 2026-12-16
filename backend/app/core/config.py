@@ -17,10 +17,11 @@ class Settings(BaseSettings):
     # Credential encryption (Fernet key). Required for credential persistence.
     credential_encryption_key: str | None = None
 
-    # Embedding config (hosted Gemini embeddings; same Gemini API credential).
-    default_embedding_provider: str | None = "gemini"
-    default_embedding_model: str | None = "gemini-embedding-001"
-    embedding_dimensions: int = Field(default=1536, ge=1)
+    # Embedding config (local sentence-transformers model; no API calls for embeddings).
+    default_embedding_provider: str | None = "local"
+    default_embedding_model: str | None = "sentence-transformers/all-MiniLM-L6-v2"
+    embedding_dimensions: int = Field(default=384, ge=1)
+    hf_token: str | None = None
 
     # Optional server-side Tavily fallback (dev convenience). Runtime-configured key takes precedence.
     tavily_api_key: str | None = None

@@ -17,6 +17,9 @@ logging.basicConfig(
     level=logging.DEBUG if settings.debug else logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s %(message)s",
 )
+# Avoid leaking API keys in request URLs.
+logging.getLogger("httpx").setLevel(logging.WARNING)
+logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
 
@@ -39,7 +42,7 @@ def create_app() -> FastAPI:
     app = FastAPI(
         title=settings.app_name,
         version="0.1.0",
-        description="Backend for ExamAssist (academic study assistant with Gemini embeddings + RAG).",
+        description="Backend for ExamAssist (academic study assistant with HF/local embeddings + RAG).",
         lifespan=lifespan,
     )
 

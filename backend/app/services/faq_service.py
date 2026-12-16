@@ -6,9 +6,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.core.config import settings
-from app.core.exceptions import ConfigurationError
 from app.db.models import ExamFAQ
-from app.services.credential_service import credential_service
 from app.services.embedding_service import embedding_service
 
 
@@ -33,18 +31,6 @@ class FAQRecord:
 
 
 class FAQService:
-    async def _get_embedding_api_key(self, session: AsyncSession, workspace_id: str) -> str:
-        # Use Gemini credential (same workspace credential system). No OpenAI/local model.
-        provider = (settings.default_embedding_provider or "gemini").strip().lower()
-        provider_key_name = "gemini" if provider in {"gemini", "google", "local"} else provider
-        api_key = await credential_service.get_provider_key(session, workspace_id, provider_key_name)  # type: ignore[arg-type]
-        if not api_key:
-            raise ConfigurationError(
-                f"Gemini API key is not configured for workspace '{workspace_id}'. "
-                "Configure Gemini in Settings (used for embeddings and chat)."
-            )
-        return api_key
-
     async def search_faqs(
         self,
         *,
@@ -60,8 +46,8 @@ class FAQService:
         if not q:
             return []
 
-        api_key = await self._get_embedding_api_key(session, workspace_id)
-        query_vector = await embedding_service.embed_query(q, api_key=api_key)
+        # Embeddings are local/HF (configured via HF_TOKEN + embedding model settings), not Gemini.
+        query_vector = await embedding_service.embed_query(q)
 
         top_k = max(1, min(limit, 10))
         threshold = settings.memory_similarity_threshold if similarity_threshold is None else similarity_threshold

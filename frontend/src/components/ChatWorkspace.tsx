@@ -38,7 +38,8 @@ export function ChatWorkspace({
   notice,
 }: ChatWorkspaceProps) {
   const provider = PROVIDERS.find((p) => p.id === activeProviderId);
-  const hasMessages = !!conversation && conversation.messages.length > 0;
+  // Show chat view whenever a conversation is active (including optimistic first-send temp state).
+  const showChat = !!conversation;
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col bg-[#131314]">
@@ -116,7 +117,7 @@ export function ChatWorkspace({
 
       {/* Content */}
       <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">
-        {!hasMessages ? (
+        {!showChat ? (
           <div className="relative flex flex-1 flex-col items-center justify-center overflow-y-auto px-4 py-10 md:px-6">
             <Particles
               className="absolute inset-0 z-0"
@@ -157,7 +158,7 @@ export function ChatWorkspace({
           </div>
         ) : (
           <>
-            <MessageList messages={conversation!.messages} isGenerating={isGenerating} />
+            <MessageList messages={conversation.messages} isGenerating={isGenerating} />
             <div className="border-t border-[#3C4043] bg-[#131314] px-4 pb-4 pt-3 md:px-6 md:pb-6">
               <div className="mx-auto w-full max-w-4xl">
                 <MagicCard

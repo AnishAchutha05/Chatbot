@@ -115,33 +115,48 @@ export default function Home() {
           error: undefined,
         }));
 
-        setConversations(
-          convRes.conversations.map((c) => ({
-            id: c.id,
-            title: c.title,
-            createdAt: c.created_at,
-            updatedAt: c.updated_at,
-            providerId: (c.provider as ProviderId) || prefs.activeProviderId,
-            model: c.model,
-            messages: [],
-          }))
-        );
+        setConversations((prev) => {
+          const prevById = new Map(prev.map((c) => [c.id, c]));
+          const merged = convRes.conversations.map((c) => {
+            const existing = prevById.get(c.id);
+            return {
+              id: c.id,
+              title: c.title,
+              createdAt: c.created_at,
+              updatedAt: c.updated_at,
+              providerId: (c.provider as ProviderId) || existing?.providerId || prefs.activeProviderId,
+              model: c.model ?? existing?.model ?? null,
+              messages: existing?.messages ?? [],
+            };
+          });
+          const serverIds = new Set(merged.map((c) => c.id));
+          const localOnly = prev.filter((c) => !serverIds.has(c.id));
+          return [...localOnly, ...merged].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+        });
 
-        // Load models for active provider if configured
-        const active = prefs.activeProviderId;
-        const activeInfo = providersRes.providers.find((p) => p.id === active);
-        if (activeInfo?.configured) {
+        // Load models for configured providers (active first) and auto-select a model if missing.
+        const configuredProviders = providersRes.providers.filter((p) => p.configured).map((p) => p.id as ProviderId);
+        const ordered = [
+          prefs.activeProviderId,
+          ...configuredProviders.filter((id) => id !== prefs.activeProviderId),
+        ].filter((id, i, arr) => arr.indexOf(id) === i) as ProviderId[];
+
+        for (const providerId of ordered) {
+          if (!configuredProviders.includes(providerId)) continue;
           try {
-            const m = await api.getModels(active);
+            const m = await api.getModels(providerId);
             const ids = m.models.map((x) => x.id);
-            setProviderModels((prev) => ({ ...prev, [active]: ids }));
+            setProviderModels((prev) => ({ ...prev, [providerId]: ids }));
             setProviderConfigs((prev) => {
-              const current = prev[active];
-              const nextModel = current.selectedModel && ids.includes(current.selectedModel) ? current.selectedModel : ids[0] ?? null;
-              return { ...prev, [active]: { ...current, selectedModel: nextModel } };
+              const current = prev[providerId];
+              const nextModel =
+                current.selectedModel && ids.includes(current.selectedModel)
+                  ? current.selectedModel
+                  : ids[0] ?? null;
+              return { ...prev, [providerId]: { ...current, selectedModel: nextModel, status: "valid" } };
             });
           } catch {
-            // ignore
+            // Ignore model-load failures here; user can retry from Settings.
           }
         }
       } catch (e) {
@@ -201,7 +216,7 @@ export default function Home() {
       const convRes = await api.listConversations();
       setConversations((prev) => {
         const prevById = new Map(prev.map((c) => [c.id, c]));
-        return convRes.conversations.map((c) => {
+        const merged = convRes.conversations.map((c) => {
           const existing = prevById.get(c.id);
           return {
             id: c.id,
@@ -213,6 +228,10 @@ export default function Home() {
             messages: existing?.messages ?? [],
           };
         });
+        // Keep any local-only conversations (e.g. temp/just-created) that server hasn't returned yet.
+        const serverIds = new Set(merged.map((c) => c.id));
+        const localOnly = prev.filter((c) => !serverIds.has(c.id));
+        return [...localOnly, ...merged].sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
       });
     } catch {
       // ignore background refresh errors
@@ -322,7 +341,30 @@ export default function Home() {
     async (content: string, options: { web_search: boolean }) => {
       const trimmed = content.trim();
       if (!trimmed || isGenerating) return;
-      if (!activeModel) {
+
+      let modelToUse = activeModel;
+      if (!modelToUse) {
+        // Try to recover: if provider is configured, load models and auto-pick the first.
+        try {
+          const status = providerConfigs[activeProviderId]?.status;
+          if (status === "valid") {
+            const m = await api.getModels(activeProviderId);
+            const ids = m.models.map((x) => x.id);
+            if (ids.length > 0) {
+              modelToUse = ids[0];
+              setProviderModels((prev) => ({ ...prev, [activeProviderId]: ids }));
+              setProviderConfigs((prev) => ({
+                ...prev,
+                [activeProviderId]: { ...prev[activeProviderId], selectedModel: prev[activeProviderId].selectedModel || ids[0] },
+              }));
+            }
+          }
+        } catch {
+          // fall through to user-facing notice
+        }
+      }
+
+      if (!modelToUse) {
         setNotice("Select a provider and model in Settings before sending a message.");
         setSettingsOpen(true);
         return;
@@ -349,7 +391,7 @@ export default function Home() {
           updatedAt: now,
           messages: [userMessage, assistantMessage],
           providerId: activeProviderId,
-          model: activeModel,
+          model: modelToUse,
         };
         setConversations((prev) => [newConv, ...prev]);
         setActiveConversationId(tempId);
@@ -383,7 +425,7 @@ export default function Home() {
           message: trimmed,
           conversation_id: activeConversationId, // null for new chat
           provider: activeProviderId,
-          model: activeModel,
+          model: modelToUse,
           options,
           signal: controller.signal,
           onEvent: (event: ChatSSEEvent) => {
@@ -488,7 +530,7 @@ export default function Home() {
         abortRef.current = null;
       }
     },
-    [activeConversationId, activeModel, activeProviderId, isGenerating, refreshConversations]
+    [activeConversationId, activeModel, activeProviderId, isGenerating, providerConfigs, refreshConversations]
   );
 
   return (
@@ -529,7 +571,31 @@ export default function Home() {
         onClose={() => setSettingsOpen(false)}
         providerConfigs={providerConfigs}
         activeProviderId={activeProviderId}
-        onActiveProviderChange={setActiveProviderId}
+        onActiveProviderChange={(id) => {
+          setActiveProviderId(id);
+          // Ensure models are loaded for the newly active provider.
+          const cfg = providerConfigs[id];
+          const models = providerModels[id] || [];
+          if (cfg?.status === "valid" && models.length === 0) {
+            void (async () => {
+              try {
+                const res = await api.getModels(id);
+                const ids = res.models.map((m) => m.id);
+                setProviderModels((prev) => ({ ...prev, [id]: ids }));
+                setProviderConfigs((prev) => {
+                  const current = prev[id];
+                  const nextModel =
+                    current.selectedModel && ids.includes(current.selectedModel)
+                      ? current.selectedModel
+                      : ids[0] ?? null;
+                  return { ...prev, [id]: { ...current, selectedModel: nextModel } };
+                });
+              } catch {
+                /* ignore */
+              }
+            })();
+          }
+        }}
         onUpdateProviderConfig={updateProviderConfig}
         onValidateApiKey={handleValidateApiKey}
         tavilyConfig={tavilyConfig}
@@ -541,6 +607,14 @@ export default function Home() {
             const res = await api.getModels(providerId);
             const ids = res.models.map((m) => m.id);
             setProviderModels((prev) => ({ ...prev, [providerId]: ids }));
+            setProviderConfigs((prev) => {
+              const current = prev[providerId];
+              const nextModel =
+                current.selectedModel && ids.includes(current.selectedModel)
+                  ? current.selectedModel
+                  : ids[0] ?? null;
+              return { ...prev, [providerId]: { ...current, selectedModel: nextModel } };
+            });
           } catch (e) {
             setNotice(e instanceof Error ? e.message : "Could not load models.");
           }
