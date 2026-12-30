@@ -9,19 +9,36 @@ import tempfile
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, UploadFile, status
-from sqlalchemy import func, or_, select, update
+from sqlalchemy import delete, func, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.admin.auth import CurrentAdminDep, DBSessionDep, record_audit
 from app.admin.common import page_meta
 from app.admin.schemas import SyllabusDocumentSummary, SyllabusListResponse
 from app.cache.invalidation import invalidate_syllabus_subject
+from app.core.config import settings
 from app.db.session import get_db_session
 from app.models.academic import AcademicYear, Subject
 from app.models.syllabus import DocumentChunk, SyllabusDocument
-from app.syllabus.ingestion import ingest_syllabus_pdf
+from app.syllabus.ingestion import ingest_syllabus_pdf, normalize_syllabus_version
 
 router = APIRouter(prefix="/internal/syllabus", tags=["admin-syllabus"])
+UPLOAD_READ_CHUNK_BYTES = 1024 * 1024
+
+
+def _format_upload_limit(limit_bytes: int) -> str:
+    if limit_bytes >= 1024 * 1024:
+        return f"{limit_bytes / (1024 * 1024):g} MB"
+    if limit_bytes >= 1024:
+        return f"{limit_bytes / 1024:g} KB"
+    return f"{limit_bytes} bytes"
+
+
+def _upload_too_large_error() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_413_CONTENT_TOO_LARGE,
+        detail=f"PDF exceeds the maximum allowed upload size of {_format_upload_limit(settings.max_syllabus_pdf_upload_bytes)}.",
+    )
 
 
 def _doc_summary(row) -> SyllabusDocumentSummary:
@@ -141,18 +158,32 @@ async def ingest_syllabus(
     if not filename.endswith(".pdf"):
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Only PDF files are supported.")
 
-    content = await file.read()
-    if not content:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded PDF is empty.")
+    version = normalize_syllabus_version(version)
+    max_bytes = settings.max_syllabus_pdf_upload_bytes
+    declared_size = getattr(file, "size", None)
+    if isinstance(declared_size, int) and declared_size > max_bytes:
+        raise _upload_too_large_error()
 
     tmp_path = None
     try:
         with tempfile.NamedTemporaryFile(delete=False, suffix=".pdf") as tmp:
-            tmp.write(content)
             tmp_path = tmp.name
+            total_bytes = 0
+            while True:
+                chunk = await file.read(UPLOAD_READ_CHUNK_BYTES)
+                if not chunk:
+                    break
+                total_bytes += len(chunk)
+                if total_bytes > max_bytes:
+                    raise _upload_too_large_error()
+                tmp.write(chunk)
+        if total_bytes == 0:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded PDF is empty.")
+
         result = await ingest_syllabus_pdf(
             db,
             file_path=tmp_path,
+            original_filename=file.filename,
             subject_code=subject_code,
             academic_year_start=academic_year_start,
             academic_year_end=academic_year_end,
@@ -182,22 +213,41 @@ async def ingest_syllabus(
             Path(tmp_path).unlink(missing_ok=True)
 
 
+async def _lock_document_and_subject(
+    db: AsyncSession, document_id: int
+) -> tuple[SyllabusDocument, Subject]:
+    """Lock the parent subject before the document to serialize versioning changes."""
+    subject_id = (
+        await db.execute(
+            select(SyllabusDocument.subject_id).where(SyllabusDocument.id == document_id)
+        )
+    ).scalar_one_or_none()
+    if subject_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Syllabus document not found.")
+    subject = (
+        await db.execute(select(Subject).where(Subject.id == subject_id).with_for_update())
+    ).scalar_one_or_none()
+    if subject is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found.")
+    doc = (
+        await db.execute(
+            select(SyllabusDocument)
+            .where(SyllabusDocument.id == document_id)
+            .with_for_update()
+        )
+    ).scalar_one_or_none()
+    if doc is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Syllabus document not found.")
+    return doc, subject
+
+
 @router.patch("/{document_id}/activate", response_model=SyllabusDocumentSummary)
 async def activate_syllabus_document(
     document_id: int,
     db: DBSessionDep,
     admin: CurrentAdminDep,
 ) -> SyllabusDocumentSummary:
-    doc = (
-        await db.execute(select(SyllabusDocument).where(SyllabusDocument.id == document_id))
-    ).scalar_one_or_none()
-    if doc is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Syllabus document not found.")
-    subject = (
-        await db.execute(select(Subject).where(Subject.id == doc.subject_id))
-    ).scalar_one_or_none()
-    if subject is None:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Subject not found.")
+    doc, subject = await _lock_document_and_subject(db, document_id)
 
     await db.execute(
         update(SyllabusDocument)
@@ -218,6 +268,76 @@ async def activate_syllabus_document(
         entity_type="syllabus_document",
         entity_id=doc.id,
     )
-    await db.commit()
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Syllabus activation could not be saved.",
+        )
     await invalidate_syllabus_subject(subject.subject_code)
     return await _build_doc_summary(db, doc.id)
+
+
+@router.patch("/{document_id}/deactivate", response_model=SyllabusDocumentSummary)
+async def deactivate_syllabus_document(
+    document_id: int,
+    db: DBSessionDep,
+    admin: CurrentAdminDep,
+) -> SyllabusDocumentSummary:
+    doc, subject = await _lock_document_and_subject(db, document_id)
+    if not doc.is_active:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Syllabus document is already inactive.",
+        )
+
+    doc.is_active = False
+    record_audit(
+        db,
+        admin_id=admin.id,
+        action="syllabus.deactivated",
+        entity_type="syllabus_document",
+        entity_id=doc.id,
+    )
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Syllabus deactivation could not be saved.",
+        )
+    await invalidate_syllabus_subject(subject.subject_code)
+    return await _build_doc_summary(db, doc.id)
+
+
+@router.delete("/{document_id}")
+async def delete_syllabus_document(
+    document_id: int,
+    db: DBSessionDep,
+    admin: CurrentAdminDep,
+) -> dict:
+    doc, subject = await _lock_document_and_subject(db, document_id)
+    doc_id = doc.id
+    record_audit(
+        db,
+        admin_id=admin.id,
+        action="syllabus.deleted",
+        entity_type="syllabus_document",
+        entity_id=doc_id,
+    )
+    await db.execute(delete(DocumentChunk).where(DocumentChunk.syllabus_document_id == doc_id))
+    await db.execute(delete(SyllabusDocument).where(SyllabusDocument.id == doc_id))
+    try:
+        await db.commit()
+    except Exception:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Syllabus document could not be deleted because related records still reference it.",
+        )
+    await invalidate_syllabus_subject(subject.subject_code)
+    return {"message": "Syllabus document deleted."}

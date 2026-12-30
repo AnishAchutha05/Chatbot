@@ -24,7 +24,7 @@ const HELP_SECTIONS = [
   {
     icon: KeyRoundIcon,
     title: "Accounts & passwords",
-    body: "There is no self-service registration or password reset. Contact your academic office if you need account help.",
+    body: "There is no self-service registration. Use Change Password on the login page to submit a password-change request for administrator approval.",
   },
 ];
 

@@ -29,7 +29,7 @@ export const themeTokens = {
     terracottaSoft: "#F6E2DC",
   },
   fonts: {
-    display: "Davinci",
+    display: "Google Sans Flex",
     body: "Google Sans Flex",
   },
   radii: {

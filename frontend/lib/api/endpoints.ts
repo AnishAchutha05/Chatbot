@@ -6,6 +6,7 @@ export const API_ENDPOINTS = {
   auth: {
     csrf: "/api/v1/auth/csrf",
     login: "/api/v1/auth/login",
+    passwordResetRequest: "/api/v1/auth/password-reset-requests",
     refresh: "/api/v1/auth/refresh",
     logout: "/api/v1/auth/logout",
     me: "/api/v1/auth/me",

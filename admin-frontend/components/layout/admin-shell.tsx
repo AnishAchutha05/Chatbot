@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -165,14 +166,16 @@ function AccountMenu() {
         <ChevronDownIcon className="mr-0.5 size-4 text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="px-2.5 py-2">
-          <span className="block truncate text-sm font-semibold text-foreground">
-            {admin?.username ?? "Admin"}
-          </span>
-          <span className="mt-0.5 block text-[0.68rem] font-medium tracking-wide text-muted-foreground uppercase">
-            Signed in
-          </span>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-2.5 py-2">
+            <span className="block truncate text-sm font-semibold text-foreground">
+              {admin?.username ?? "Admin"}
+            </span>
+            <span className="mt-0.5 block text-[0.68rem] font-medium tracking-wide text-muted-foreground uppercase">
+              Signed in
+            </span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive" onClick={() => void handleLogout()}>
           <LogOutIcon aria-hidden="true" />

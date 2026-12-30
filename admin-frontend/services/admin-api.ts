@@ -307,6 +307,19 @@ export async function activateSyllabus(
   );
 }
 
+export async function deactivateSyllabus(
+  documentId: number,
+): Promise<SyllabusDocumentSummary> {
+  return adminApiFetch<SyllabusDocumentSummary>(
+    `/internal/syllabus/${documentId}/deactivate`,
+    { method: "PATCH" },
+  );
+}
+
+export async function deleteSyllabus(documentId: number): Promise<void> {
+  await adminApiFetch(`/internal/syllabus/${documentId}`, { method: "DELETE" });
+}
+
 // ---------- Password reset requests ----------
 
 export async function listPasswordResets(params: {
@@ -326,11 +339,14 @@ export async function getPasswordReset(id: number): Promise<PasswordResetRequest
 
 export async function approvePasswordReset(
   id: number,
-  newPassword: string,
+  newPassword?: string,
 ): Promise<PasswordResetRequestItem> {
   return adminApiFetch<PasswordResetRequestItem>(
     `/internal/password-reset-requests/${id}/approve`,
-    { method: "POST", body: { new_password: newPassword } },
+    {
+      method: "POST",
+      body: newPassword === undefined ? undefined : { new_password: newPassword },
+    },
   );
 }
 

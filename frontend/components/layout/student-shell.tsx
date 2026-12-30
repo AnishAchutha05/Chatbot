@@ -20,6 +20,7 @@ import { Button, buttonVariants } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -220,7 +221,7 @@ function AccountMenu({ onOpenHelp }: { onOpenHelp: () => void }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        className="flex items-center gap-2.5 rounded-xl border-[1.5px] border-black bg-white py-1.5 pr-2 pl-1.5 shadow-[2px_2px_0_0_rgba(64,62,61,0.16)] transition-colors hover:bg-ivory focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
+        className="flex h-11 shrink-0 items-center gap-2.5 rounded-xl border-[1.5px] border-black bg-white py-0 pr-2 pl-1.5 shadow-[2px_2px_0_0_rgba(64,62,61,0.16)] transition-colors hover:bg-ivory focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/60"
         aria-label="Open account menu"
       >
         <Avatar className="size-8 border border-black after:hidden">
@@ -239,14 +240,16 @@ function AccountMenu({ onOpenHelp }: { onOpenHelp: () => void }) {
         <ChevronDownIcon className="mr-0.5 size-4 text-muted-foreground" aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
-        <DropdownMenuLabel className="px-2.5 py-2">
-          <span className="block truncate text-sm font-semibold text-foreground">
-            {student?.name ?? "Student"}
-          </span>
-          <span className="mt-0.5 block text-[0.68rem] font-medium tracking-wide uppercase">
-            {student?.usn ?? ""}
-          </span>
-        </DropdownMenuLabel>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel className="px-2.5 py-2">
+            <span className="block truncate text-sm font-semibold text-foreground">
+              {student?.name ?? "Student"}
+            </span>
+            <span className="mt-0.5 block text-[0.68rem] font-medium tracking-wide uppercase">
+              {student?.usn ?? ""}
+            </span>
+          </DropdownMenuLabel>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => router.push("/profile")}>
           <UserRoundIcon aria-hidden="true" />
@@ -315,7 +318,7 @@ function ShellFrame({ children }: { children: React.ReactNode }) {
             {!isAssistant && (
               <Link
                 href="/assistant"
-                className={cn(buttonVariants({ variant: "default", size: "sm" }), "hidden sm:inline-flex")}
+                className={cn(buttonVariants({ variant: "default", size: "lg" }), "hidden sm:inline-flex")}
               >
                 <SparklesIcon className="size-4" aria-hidden="true" />
                 Ask Assistant

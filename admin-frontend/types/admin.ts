@@ -218,6 +218,7 @@ export type PasswordResetRequestItem = {
   resolved_at: string | null;
   resolved_by: number | null;
   resolved_by_username: string | null;
+  has_proposed_password: boolean;
 };
 
 export type PasswordResetListResponse = {
@@ -227,8 +228,8 @@ export type PasswordResetListResponse = {
 
 export type AuditLogItem = {
   id: number;
-  admin_id: number;
-  admin_username: string;
+  admin_id: number | null;
+  admin_username: string | null;
   action: string;
   entity_type: string;
   entity_id: number | null;
@@ -266,7 +267,7 @@ export type DashboardResetItem = {
 
 export type DashboardActivityItem = {
   id: number;
-  admin_username: string;
+  admin_username: string | null;
   action: string;
   entity_type: string;
   entity_id: number | null;

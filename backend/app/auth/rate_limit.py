@@ -39,9 +39,22 @@ class InMemoryRateLimiter:
 
 
 login_rate_limiter = InMemoryRateLimiter(max_attempts=10, window_seconds=60)
+password_reset_rate_limiter = InMemoryRateLimiter(max_attempts=10, window_seconds=60)
 
 
 def enforce_login_rate_limit(request: Request, usn: str) -> None:
     client_host = request.client.host if request.client else "unknown"
     key = f"login:{client_host}:{usn.strip().upper()}"
     login_rate_limiter.check(key)
+
+
+def enforce_password_reset_rate_limit(request: Request) -> None:
+    client_host = request.client.host if request.client else "unknown"
+    key = f"password-reset:{client_host}"
+    try:
+        password_reset_rate_limiter.check(key)
+    except HTTPException:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail="Too many password change requests. Please try again later.",
+        )

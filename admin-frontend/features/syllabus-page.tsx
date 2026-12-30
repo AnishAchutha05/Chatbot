@@ -6,8 +6,11 @@ import {
   FileClockIcon,
   FileUpIcon,
   Loader2Icon,
+  PowerOffIcon,
   RefreshCwIcon,
+  RotateCcwIcon,
   SearchIcon,
+  Trash2Icon,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -49,6 +52,8 @@ import { errorMessage, formatDateTime } from "@/lib/format";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import {
   activateSyllabus,
+  deactivateSyllabus,
+  deleteSyllabus,
   getMeta,
   ingestSyllabus,
   listSyllabus,
@@ -307,6 +312,12 @@ export function SyllabusPage() {
   const [activateTarget, setActivateTarget] = React.useState<SyllabusDocumentSummary | null>(null);
   const [activateBusy, setActivateBusy] = React.useState(false);
   const [activateError, setActivateError] = React.useState<string | null>(null);
+  const [deactivateTarget, setDeactivateTarget] = React.useState<SyllabusDocumentSummary | null>(null);
+  const [deactivateBusy, setDeactivateBusy] = React.useState(false);
+  const [deactivateError, setDeactivateError] = React.useState<string | null>(null);
+  const [deleteTarget, setDeleteTarget] = React.useState<SyllabusDocumentSummary | null>(null);
+  const [deleteBusy, setDeleteBusy] = React.useState(false);
+  const [deleteError, setDeleteError] = React.useState<string | null>(null);
 
   const metaResource = useAsyncResource(() => getMeta(), "admin-meta-syllabus-list");
   const subjects = metaResource.data?.subjects ?? [];
@@ -340,13 +351,49 @@ export function SyllabusPage() {
     setActivateError(null);
     try {
       await activateSyllabus(activateTarget.id);
-      toast.success(`Activated ${activateTarget.subject_code} ${activateTarget.version}.`);
+      toast.success(`Reactivated ${activateTarget.subject_code} ${activateTarget.version}.`);
       setActivateTarget(null);
       reload();
     } catch (err) {
       setActivateError(errorMessage(err));
     } finally {
       setActivateBusy(false);
+    }
+  }
+
+  async function handleDeactivate() {
+    if (!deactivateTarget) return;
+    setDeactivateBusy(true);
+    setDeactivateError(null);
+    try {
+      await deactivateSyllabus(deactivateTarget.id);
+      toast.success(`Deactivated ${deactivateTarget.subject_code} ${deactivateTarget.version}.`);
+      setDeactivateTarget(null);
+      reload();
+    } catch (err) {
+      setDeactivateError(errorMessage(err));
+    } finally {
+      setDeactivateBusy(false);
+    }
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await deleteSyllabus(deleteTarget.id);
+      toast.success(`Permanently deleted ${deleteTarget.subject_code} ${deleteTarget.version}.`);
+      setDeleteTarget(null);
+      if (data && data.items.length === 1 && page > 1) {
+        setPage(page - 1);
+      } else {
+        reload();
+      }
+    } catch (err) {
+      setDeleteError(errorMessage(err));
+    } finally {
+      setDeleteBusy(false);
     }
   }
 
@@ -508,21 +555,47 @@ export function SyllabusPage() {
                           {formatDateTime(doc.updated_at)}
                         </TableCell>
                         <TableCell className="text-right">
-                          {doc.is_active ? (
-                            <span className="text-xs text-muted-foreground">Current version</span>
-                          ) : (
+                          <div className="flex items-center justify-end gap-1.5">
+                            {doc.is_active ? (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setDeactivateError(null);
+                                  setDeactivateTarget(doc);
+                                }}
+                              >
+                                <PowerOffIcon aria-hidden="true" />
+                                Deactivate
+                              </Button>
+                            ) : (
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="xs"
+                                onClick={() => {
+                                  setActivateError(null);
+                                  setActivateTarget(doc);
+                                }}
+                              >
+                                <RotateCcwIcon aria-hidden="true" />
+                                Reactivate
+                              </Button>
+                            )}
                             <Button
                               type="button"
-                              variant="outline"
+                              variant="destructive"
                               size="xs"
                               onClick={() => {
-                                setActivateError(null);
-                                setActivateTarget(doc);
+                                setDeleteError(null);
+                                setDeleteTarget(doc);
                               }}
                             >
-                              Activate
+                              <Trash2Icon aria-hidden="true" />
+                              Delete
                             </Button>
-                          )}
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -548,16 +621,51 @@ export function SyllabusPage() {
         onOpenChange={(open) => {
           if (!open) setActivateTarget(null);
         }}
-        title="Activate this syllabus version?"
+        title="Reactivate this syllabus version?"
         description={
           activateTarget
             ? `${activateTarget.subject_code} ${activateTarget.version} (${activateTarget.academic_year_start}-${activateTarget.academic_year_end}) becomes the active syllabus for its subject and academic year. Any previously active version will be deactivated.`
             : ""
         }
-        confirmLabel="Activate version"
+        confirmLabel="Reactivate version"
         busy={activateBusy}
         error={activateError}
         onConfirm={handleActivate}
+      />
+
+      <ConfirmDialog
+        open={deactivateTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeactivateTarget(null);
+        }}
+        title="Deactivate this syllabus version?"
+        description={
+          deactivateTarget
+            ? `${deactivateTarget.subject_code} ${deactivateTarget.version} (${deactivateTarget.academic_year_start}-${deactivateTarget.academic_year_end}) will be excluded from student syllabus retrieval. Its document record, ${deactivateTarget.chunk_count} chunk${deactivateTarget.chunk_count === 1 ? "" : "s"} and embeddings are preserved and can be reactivated later.`
+            : ""
+        }
+        confirmLabel="Deactivate version"
+        busy={deactivateBusy}
+        error={deactivateError}
+        onConfirm={handleDeactivate}
+      />
+
+      <ConfirmDialog
+        open={deleteTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteTarget(null);
+        }}
+        title="Permanently delete this syllabus document?"
+        description={
+          deleteTarget
+            ? `${deleteTarget.subject_code} ${deleteTarget.version} (${deleteTarget.academic_year_start}-${deleteTarget.academic_year_end}) and all ${deleteTarget.chunk_count} associated chunk${deleteTarget.chunk_count === 1 ? "" : "s"} and embeddings will be permanently deleted. This cannot be undone.`
+            : ""
+        }
+        confirmLabel="Delete permanently"
+        destructive
+        busy={deleteBusy}
+        error={deleteError}
+        onConfirm={handleDelete}
       />
     </div>
   );

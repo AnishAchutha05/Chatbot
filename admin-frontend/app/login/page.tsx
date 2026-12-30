@@ -80,9 +80,9 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <main className="flex min-h-svh items-center justify-center px-4 py-10 sm:px-6">
+    <main className="flex min-h-svh items-center justify-center px-4 py-5 sm:px-6">
       <div className="grid w-full max-w-4xl overflow-hidden rounded-[1.5rem] border-[1.5px] border-black bg-white shadow-[5px_5px_0_0_rgba(64,62,61,0.85)] lg:grid-cols-[1.05fr_1fr]">
-        <section className="hidden flex-col justify-between bg-charcoal p-9 text-white lg:flex">
+        <section className="hidden flex-col justify-between bg-charcoal p-7 text-white lg:flex xl:p-8">
           <div>
             <div className="flex items-center gap-3">
               <PixelLogo />
@@ -93,21 +93,21 @@ export default function AdminLoginPage() {
                 </p>
               </div>
             </div>
-            <h1 className="mt-10 font-display text-4xl leading-tight">
+            <h1 className="mt-6 font-display text-[2.1rem] leading-tight">
               Academic records,
               <br />
               <span className="relative inline-block">
                 <span className="relative z-10 text-accent">under control.</span>
               </span>
             </h1>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/65">
+            <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/65">
               Manage students, subjects, attendance, assignments, syllabus documents and
               password reset requests from one local, private workspace.
             </p>
           </div>
-          <div className="relative mt-10">
-            <PixelCloudHero className="w-56 opacity-90" />
-            <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-white/55">
+          <div className="relative mt-6">
+            <PixelCloudHero className="w-44 opacity-90" />
+            <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-white/55">
               <ShieldCheckIcon className="mt-0.5 size-4 shrink-0 text-accent" aria-hidden="true" />
               Separate admin sessions, CSRF-protected requests and audited actions. Not exposed
               through the public Student Portal.
@@ -115,8 +115,8 @@ export default function AdminLoginPage() {
           </div>
         </section>
 
-        <section className="p-6 sm:p-9">
-          <div className="mb-6 flex items-center justify-between">
+        <section className="p-5 sm:p-7">
+          <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2.5 lg:hidden">
               <PixelLogo tone="dark" />
               <div className="leading-tight">
@@ -132,14 +132,14 @@ export default function AdminLoginPage() {
             </span>
           </div>
 
-          <h2 className="font-display text-3xl leading-tight text-foreground">
+          <h2 className="font-display text-[1.65rem] leading-tight text-foreground">
             Welcome back, <span className="highlight-word">administrator</span>
           </h2>
-          <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+          <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
             Sign in with your locally provisioned admin credentials.
           </p>
 
-          <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+          <form onSubmit={handleSubmit} className="mt-4 space-y-3" noValidate>
             {error && (
               <div
                 role="alert"
@@ -215,7 +215,7 @@ export default function AdminLoginPage() {
             </Button>
           </form>
 
-          <p className="mt-5 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+          <p className="mt-4 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
             <PixelStar className="mt-0.5 size-3.5 shrink-0 text-accent" />
             Admin accounts are created locally with the backend provisioning CLI. There is no
             public admin registration.

@@ -1,12 +1,11 @@
-# Local font files (add manually)
+# Local font files
 
-This directory is reserved for the project’s local font files.
+This directory contains the project’s local font files.
 
-## Where to place files
-- Place the **Davinci** font file(s) you provide in this folder (used later for titles/headings/highlighted words).
-- Place the **Google Sans Flex** font file(s) you provide in this folder (used later for all remaining interface text).
+- `Google_Sans_Flex/GoogleSansFlex-VariableFont_ROND,opsz,slnt,wdth,wght.ttf`
+  is configured with `next/font/local` in `app/fonts.ts` and used for interface
+  and display text.
+- `Davinci/` contains local Davinci font files; they are available for future
+  display use but are not currently imported by the app.
 
-## Notes
-- Do not use external font CDNs.
-- Actual font files are intentionally not included in this scaffold.
-- Font file names and final `next/font/local` configuration will be set when you provide the real font files.
+No external font CDN is used.

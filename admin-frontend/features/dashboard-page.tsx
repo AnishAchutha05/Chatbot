@@ -65,7 +65,7 @@ export function DashboardPage() {
             Academic <span className="highlight-word">pulse</span>
           </>
         }
-        description="Live totals, attendance health, upcoming assignments and recent admin actions from the private database."
+        description="Live totals, attendance health, upcoming assignments and recent activity from the private database."
         action={
           <Button type="button" variant="outline" size="sm" onClick={reload} disabled={loading}>
             <RefreshCwIcon className={cn("size-4", loading && "animate-spin")} aria-hidden="true" />
@@ -299,7 +299,7 @@ export function DashboardPage() {
             <div className="mb-4 flex items-start justify-between gap-3">
               <div>
                 <p className="eyebrow">Audit trail</p>
-                <h2 className="mt-1 font-display text-2xl leading-tight">Recent admin activity</h2>
+                <h2 className="mt-1 font-display text-2xl leading-tight">Recent activity</h2>
               </div>
               <Link href="/audit-logs" className={buttonVariants({ variant: "outline", size: "xs" })}>
                 View all
@@ -308,8 +308,8 @@ export function DashboardPage() {
             {data.recent_activity.length === 0 ? (
               <EmptyPanel
                 icon={ActivityIcon}
-                title="No admin activity yet"
-                description="Auditable admin operations will be listed here as they happen."
+                title="No activity yet"
+                description="Auditable administrative and student-request operations will be listed here as they happen."
               />
             ) : (
               <ul className="divide-y divide-black/10">
@@ -318,7 +318,7 @@ export function DashboardPage() {
                     <div className="flex min-w-0 items-center gap-2.5">
                       <span className="size-2 shrink-0 rounded-full bg-accent ring-1 ring-black" aria-hidden="true" />
                       <p className="truncate text-sm text-foreground">
-                        <span className="font-semibold">{item.admin_username}</span>{" "}
+                        <span className="font-semibold">{item.admin_username ?? "Student"}</span>{" "}
                         <span className="text-muted-foreground">·</span>{" "}
                         <code className="rounded bg-cream px-1.5 py-0.5 text-xs font-medium">
                           {item.action}

@@ -323,9 +323,9 @@ export function ProfilePage() {
                       Profile changes & password help
                     </p>
                     <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                      Profile details are read-only in the student portal and password reset isn’t
-                      available self-service. Contact your academic office to correct your record
-                      or reset your password.
+                      Profile details are read-only in the student portal. To request a password
+                      change, use Change Password on the login page; contact your academic office
+                      to correct your record.
                     </p>
                     <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1.5 text-xs font-medium">
                       <span className="inline-flex items-center gap-1 text-muted-foreground">

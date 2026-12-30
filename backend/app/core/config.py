@@ -85,7 +85,7 @@ class Settings:
 
     # Gemini / AI agent (Layer 4)
     gemini_api_key: str | None = None
-    gemini_model: str = "gemini-2.0-flash"
+    gemini_model: str = "gemini-3.5-flash-lite"
     chat_history_limit: int = 20
 
     # RAG (Layer 5)
@@ -93,6 +93,7 @@ class Settings:
     rag_chunk_size: int = 1000
     rag_chunk_overlap: int = 200
     rag_top_k: int = 5
+    max_syllabus_pdf_upload_bytes: int = 25 * 1024 * 1024
 
     # Redis cache (Layer 6)
     redis_url: str = "redis://localhost:6379/0"
@@ -138,12 +139,15 @@ class Settings:
             auth_cookie_domain=cookie_domain.strip() if cookie_domain and cookie_domain.strip() else None,
             cors_origins=cors_origins,
             gemini_api_key=gemini_api_key.strip() if gemini_api_key and gemini_api_key.strip() else None,
-            gemini_model=os.getenv("GEMINI_MODEL", "gemini-2.0-flash"),
+            gemini_model=os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite"),
             chat_history_limit=_optional_int_env("CHAT_HISTORY_LIMIT", 20),
             embedding_model_name=os.getenv("EMBEDDING_MODEL_NAME", "sentence-transformers/all-MiniLM-L6-v2"),
             rag_chunk_size=_optional_int_env("RAG_CHUNK_SIZE", 1000),
             rag_chunk_overlap=_optional_int_env("RAG_CHUNK_OVERLAP", 200),
             rag_top_k=_optional_int_env("RAG_TOP_K", 5),
+            max_syllabus_pdf_upload_bytes=_optional_int_env(
+                "MAX_SYLLABUS_PDF_UPLOAD_BYTES", 25 * 1024 * 1024
+            ),
             redis_url=os.getenv("REDIS_URL", "redis://localhost:6379/0"),
             redis_enabled=_bool_env("REDIS_ENABLED", True),
             cache_ttl_profile_seconds=_optional_int_env("CACHE_TTL_PROFILE_SECONDS", 300),

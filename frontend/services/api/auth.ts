@@ -8,6 +8,11 @@ export type LoginPayload = {
   password: string;
 };
 
+export type PasswordResetRequestPayload = {
+  usn: string;
+  new_password: string;
+};
+
 export async function getMe(): Promise<AuthMe> {
   return apiRequest<AuthMe>(API_ENDPOINTS.auth.me, { method: "GET" });
 }
@@ -15,6 +20,17 @@ export async function getMe(): Promise<AuthMe> {
 export async function loginRequest(payload: LoginPayload): Promise<{ message: string }> {
   await ensureCsrfToken();
   return apiRequest<{ message: string }>(API_ENDPOINTS.auth.login, {
+    method: "POST",
+    csrf: true,
+    body: payload,
+  });
+}
+
+export async function submitPasswordResetRequest(
+  payload: PasswordResetRequestPayload,
+): Promise<{ message: string }> {
+  await ensureCsrfToken();
+  return apiRequest<{ message: string }>(API_ENDPOINTS.auth.passwordResetRequest, {
     method: "POST",
     csrf: true,
     body: payload,

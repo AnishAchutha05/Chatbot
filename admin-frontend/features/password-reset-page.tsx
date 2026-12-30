@@ -73,6 +73,7 @@ function ApproveDialog({
   onClose: () => void;
   onDone: () => void;
 }) {
+  const usesProposedPassword = request.has_proposed_password;
   const [password, setPassword] = React.useState("");
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -82,14 +83,18 @@ function ApproveDialog({
     event.preventDefault();
     if (busy) return;
     setError(null);
-    if (password !== confirmPassword) {
+    if (!usesProposedPassword && password !== confirmPassword) {
       setError("The passwords do not match.");
       return;
     }
     setBusy(true);
     try {
-      await approvePasswordReset(request.id, password);
-      toast.success(`Password reset completed for ${request.usn}.`);
+      if (usesProposedPassword) {
+        await approvePasswordReset(request.id);
+      } else {
+        await approvePasswordReset(request.id, password);
+      }
+      toast.success(`Password change approved for ${request.usn}.`);
       setPassword("");
       setConfirmPassword("");
       onDone();
@@ -106,9 +111,9 @@ function ApproveDialog({
         <DialogHeader>
           <DialogTitle className="font-display text-2xl leading-tight">Approve password reset</DialogTitle>
           <DialogDescription>
-            Set a new temporary password for {request.student_name} ({request.usn}). The password is
-            hashed before storage, existing sessions are revoked, and this action is attributed to
-            you in the audit log.
+            {usesProposedPassword
+              ? `Approve the password change requested by ${request.student_name} (${request.usn}). Their proposed password is stored only as a secure hash and cannot be viewed; approving activates it, revokes existing sessions, and is recorded in the audit log.`
+              : `Set a new temporary password for ${request.student_name} (${request.usn}). The password is hashed before storage, existing sessions are revoked, and this action is attributed to you in the audit log.`}
           </DialogDescription>
         </DialogHeader>
         <form onSubmit={handleSubmit} className="space-y-4" noValidate>
@@ -117,42 +122,51 @@ function ApproveDialog({
               {error}
             </p>
           )}
-          <div className="space-y-1.5">
-            <Label htmlFor="reset-new-password">New password</Label>
-            <Input
-              id="reset-new-password"
-              type="password"
-              autoComplete="new-password"
-              value={password}
-              onChange={(event) => setPassword(event.target.value)}
-              placeholder="Enter a strong password"
-              maxLength={128}
-              disabled={busy}
-              required
-            />
-            <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
-          </div>
-          <div className="space-y-1.5">
-            <Label htmlFor="reset-confirm-password">Confirm new password</Label>
-            <Input
-              id="reset-confirm-password"
-              type="password"
-              autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(event) => setConfirmPassword(event.target.value)}
-              placeholder="Re-enter the password"
-              maxLength={128}
-              disabled={busy}
-              required
-            />
-          </div>
+          {usesProposedPassword ? (
+            <div className="rounded-xl border border-black/10 bg-ivory/70 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+              This request was submitted from the Student Portal login page. The proposed password
+              hash is applied directly without being displayed to administrators.
+            </div>
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-new-password">New password</Label>
+                <Input
+                  id="reset-new-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  placeholder="Enter a strong password"
+                  maxLength={128}
+                  disabled={busy}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">{PASSWORD_HINT}</p>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="reset-confirm-password">Confirm new password</Label>
+                <Input
+                  id="reset-confirm-password"
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  placeholder="Re-enter the password"
+                  maxLength={128}
+                  disabled={busy}
+                  required
+                />
+              </div>
+            </>
+          )}
           <DialogFooter>
             <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
               Cancel
             </Button>
             <Button type="submit" disabled={busy}>
               {busy && <Loader2Icon className="size-4 animate-spin" aria-hidden="true" />}
-              Approve and set password
+              {usesProposedPassword ? "Approve request" : "Approve and set password"}
             </Button>
           </DialogFooter>
         </form>
@@ -216,7 +230,7 @@ export function PasswordResetPage() {
             Reset <span className="highlight-word">requests</span>
           </>
         }
-        description="Review student password reset requests. Approving sets a new password for the student; rejection records your decision. Both are audited."
+        description="Review password change requests submitted by students. Approving applies the stored secure password hash; rejection discards it and leaves the current password unchanged. Both are audited."
         action={
           <Button type="button" variant="outline" size="sm" onClick={reload} disabled={loading}>
             <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} aria-hidden="true" />
@@ -310,7 +324,12 @@ export function PasswordResetPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
-                          {formatDateTime(request.requested_at)}
+                          <p>{formatDateTime(request.requested_at)}</p>
+                          <p>
+                            {request.has_proposed_password
+                              ? "Student-submitted request"
+                              : "Admin-assisted reset"}
+                          </p>
                         </TableCell>
                         <TableCell className="text-xs text-muted-foreground">
                           {request.resolved_at ? (

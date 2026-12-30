@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { ThemeProvider } from "next-themes";
 
 import "./globals.css";
-import { davinci, googleSansFlex } from "@/app/fonts";
+import { googleSansFlex } from "@/app/fonts";
 import { PixelClouds } from "@/components/atmosphere/pixel-clouds";
 import { Toaster } from "@/components/ui/sonner";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -32,7 +32,7 @@ export default function RootLayout({
     <html
       lang="en"
       suppressHydrationWarning
-      className={`${davinci.variable} ${googleSansFlex.variable}`}
+      className={googleSansFlex.variable}
     >
       <body>
         <ThemeProvider

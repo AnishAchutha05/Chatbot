@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, or_, select, update
 from sqlalchemy.orm import aliased
@@ -19,6 +21,8 @@ from app.models.password_reset import PasswordResetRequest
 from app.models.refresh_token import RefreshToken
 from app.models.students import Student, UserCredential
 
+logger = logging.getLogger(__name__)
+
 router = APIRouter(prefix="/internal/password-reset-requests", tags=["admin-password-resets"])
 
 
@@ -34,6 +38,7 @@ def _item_from_row(row) -> PasswordResetRequestItem:
         resolved_at=request.resolved_at,
         resolved_by=request.resolved_by,
         resolved_by_username=resolver_username,
+        has_proposed_password=request.proposed_password_hash is not None,
     )
 
 
@@ -52,7 +57,21 @@ async def _build_item(db, request_id: int) -> PasswordResetRequestItem:
     return _item_from_row(row)
 
 
-async def _lock_request(db, request_id: int) -> PasswordResetRequest:
+async def _lock_pending_request(db, request_id: int) -> PasswordResetRequest:
+    """Lock the student then request rows in a consistent order.
+
+    Student submissions lock the student row first, so using the same order here
+    prevents deadlocks and guarantees a request can only be resolved once.
+    """
+    student_id = (
+        await db.execute(
+            select(PasswordResetRequest.student_id).where(PasswordResetRequest.id == request_id)
+        )
+    ).scalar_one_or_none()
+    if student_id is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Password reset request not found.")
+
+    await db.execute(select(Student.id).where(Student.id == student_id).with_for_update())
     request = (
         await db.execute(
             select(PasswordResetRequest)
@@ -129,38 +148,67 @@ async def get_password_reset_request(
 @router.post("/{request_id}/approve", response_model=PasswordResetRequestItem)
 async def approve_password_reset_request(
     request_id: int,
-    payload: PasswordResetApproveRequest,
     db: DBSessionDep,
     admin: CurrentAdminDep,
+    payload: PasswordResetApproveRequest | None = None,
 ) -> PasswordResetRequestItem:
-    request = await _lock_request(db, request_id)
-    credential = (
-        await db.execute(select(UserCredential).where(UserCredential.student_id == request.student_id))
-    ).scalar_one_or_none()
-    if credential is None:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail="Student credential record not found.",
-        )
+    try:
+        request = await _lock_pending_request(db, request_id)
+        credential = (
+            await db.execute(
+                select(UserCredential)
+                .where(UserCredential.student_id == request.student_id)
+                .with_for_update()
+            )
+        ).scalar_one_or_none()
+        if credential is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="Student credential record not found.",
+            )
 
-    now = utc_now()
-    credential.password_hash = hash_password(payload.new_password)
-    await db.execute(
-        update(RefreshToken)
-        .where(RefreshToken.student_id == request.student_id, RefreshToken.revoked_at.is_(None))
-        .values(revoked_at=now)
-    )
-    request.status = "completed"
-    request.resolved_at = now
-    request.resolved_by = admin.id
-    record_audit(
-        db,
-        admin_id=admin.id,
-        action="password_reset.approved",
-        entity_type="password_reset_request",
-        entity_id=request.id,
-    )
-    await db.commit()
+        if request.proposed_password_hash is not None:
+            # Student-submitted requests: apply the stored Argon2id hash
+            # directly; administrators can never view or override it.
+            target_hash = request.proposed_password_hash
+        else:
+            # Preserve the pre-existing admin-assisted flow for legacy requests.
+            if payload is None:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="A new password is required for this request.",
+                )
+            target_hash = hash_password(payload.new_password)
+
+        now = utc_now()
+        credential.password_hash = target_hash
+        request.proposed_password_hash = None
+        await db.execute(
+            update(RefreshToken)
+            .where(RefreshToken.student_id == request.student_id, RefreshToken.revoked_at.is_(None))
+            .values(revoked_at=now)
+        )
+        request.status = "completed"
+        request.resolved_at = now
+        request.resolved_by = admin.id
+        record_audit(
+            db,
+            admin_id=admin.id,
+            action="password_reset.approved",
+            entity_type="password_reset_request",
+            entity_id=request.id,
+        )
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except Exception:
+        await db.rollback()
+        logger.error("Failed to approve password reset request id=%s", request_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to approve password reset request.",
+        )
     return await _build_item(db, request_id)
 
 
@@ -170,16 +218,29 @@ async def reject_password_reset_request(
     db: DBSessionDep,
     admin: CurrentAdminDep,
 ) -> PasswordResetRequestItem:
-    request = await _lock_request(db, request_id)
-    request.status = "rejected"
-    request.resolved_at = utc_now()
-    request.resolved_by = admin.id
-    record_audit(
-        db,
-        admin_id=admin.id,
-        action="password_reset.rejected",
-        entity_type="password_reset_request",
-        entity_id=request.id,
-    )
-    await db.commit()
+    try:
+        request = await _lock_pending_request(db, request_id)
+        # Discard the proposed hash so it can never be used for future approval.
+        request.proposed_password_hash = None
+        request.status = "rejected"
+        request.resolved_at = utc_now()
+        request.resolved_by = admin.id
+        record_audit(
+            db,
+            admin_id=admin.id,
+            action="password_reset.rejected",
+            entity_type="password_reset_request",
+            entity_id=request.id,
+        )
+        await db.commit()
+    except HTTPException:
+        await db.rollback()
+        raise
+    except Exception:
+        await db.rollback()
+        logger.error("Failed to reject password reset request id=%s", request_id)
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to reject password reset request.",
+        )
     return await _build_item(db, request_id)

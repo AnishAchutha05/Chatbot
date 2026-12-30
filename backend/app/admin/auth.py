@@ -319,7 +319,7 @@ CurrentAdminDep = Annotated[AdminPrincipal, Depends(get_current_admin)]
 def record_audit(
     db: AsyncSession,
     *,
-    admin_id: int,
+    admin_id: int | None = None,
     action: str,
     entity_type: str,
     entity_id: int | None = None,

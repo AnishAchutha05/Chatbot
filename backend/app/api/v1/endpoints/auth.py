@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request, Response
+from fastapi import APIRouter, Depends, Request, Response, status
 
 from app.api.deps import CurrentStudentIdDep, DBSessionDep
-from app.auth.rate_limit import enforce_login_rate_limit
+from app.auth.password_reset import submit_password_reset_request
+from app.auth.rate_limit import enforce_login_rate_limit, enforce_password_reset_rate_limit
 from app.auth.security import ensure_csrf_cookie, generate_csrf_token, validate_csrf
 from app.auth.service import login as login_service
 from app.auth.service import logout as logout_service
 from app.auth.service import refresh_session as refresh_service
 from app.core.config import settings
-from app.schemas.auth import AuthMeResponse, CsrfTokenResponse, LoginRequest, MessageResponse
+from app.schemas.auth import (
+    AuthMeResponse,
+    CsrfTokenResponse,
+    LoginRequest,
+    MessageResponse,
+    PasswordResetRequestCreate,
+)
 from app.students.service import get_student_profile
 
 router = APIRouter(prefix="/auth", tags=["auth"])
@@ -41,6 +48,27 @@ async def login(
     validate_csrf(request)
     enforce_login_rate_limit(request, payload.usn)
     result = await login_service(db, usn=payload.usn, password=payload.password, response=response)
+    return MessageResponse(**result)
+
+
+@router.post(
+    "/password-reset-requests",
+    response_model=MessageResponse,
+    status_code=status.HTTP_202_ACCEPTED,
+)
+async def request_password_reset(
+    payload: PasswordResetRequestCreate,
+    request: Request,
+    db: DBSessionDep,
+) -> MessageResponse:
+    """Public student password-change request submission (login-page flow)."""
+    validate_csrf(request)
+    enforce_password_reset_rate_limit(request)
+    result = await submit_password_reset_request(
+        db,
+        usn=payload.usn,
+        new_password=payload.new_password,
+    )
     return MessageResponse(**result)
 
 

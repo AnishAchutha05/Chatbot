@@ -6,6 +6,7 @@ import {
   ArrowRightIcon,
   EyeIcon,
   EyeOffIcon,
+  KeyRoundIcon,
   Loader2Icon,
   LockKeyholeIcon,
   ShieldCheckIcon,
@@ -18,6 +19,7 @@ import { PixelCloudHero, PixelLogo, PixelStar } from "@/components/brand/pixel-l
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { ChangePasswordDialog } from "@/features/auth/change-password-dialog";
 import { useAuth } from "@/features/auth/auth-provider";
 import { ApiError } from "@/lib/api/client";
 import { errorMessage } from "@/lib/format";
@@ -31,6 +33,7 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [changePasswordOpen, setChangePasswordOpen] = React.useState(false);
 
   React.useEffect(() => {
     if (status === "authenticated") {
@@ -83,9 +86,10 @@ export default function LoginPage() {
   }
 
   return (
+    <>
     <main className="relative z-10 grid min-h-svh lg:grid-cols-[1.05fr_0.95fr]">
       {/* Editorial welcome panel */}
-      <section className="relative hidden flex-col justify-between px-10 py-10 lg:flex xl:px-16 xl:py-12">
+      <section className="relative hidden flex-col justify-between px-10 py-5 lg:flex xl:px-16 xl:py-6">
         <div className="flex items-center gap-3">
           <PixelLogo />
           <div className="leading-tight">
@@ -96,35 +100,35 @@ export default function LoginPage() {
           </div>
         </div>
 
-        <div className="max-w-xl py-8">
+        <div className="max-w-xl py-2">
           <p className="eyebrow flex items-center gap-2">
             <PixelStar className="size-3.5 text-foreground" />
             Your academic companion
           </p>
-          <h1 className="mt-4 font-display text-5xl leading-[1.06] text-foreground xl:text-[3.65rem]">
+          <h1 className="mt-2.5 font-display text-[2.35rem] leading-[1.06] text-foreground xl:text-[2.75rem]">
             Study smarter.
             <br />
             Ask anything about
             <br />
             <span className="highlight-word">your semester.</span>
           </h1>
-          <p className="mt-5 max-w-md text-[0.98rem] leading-relaxed text-muted-foreground">
+          <p className="mt-3 max-w-md text-[0.92rem] leading-relaxed text-muted-foreground">
             Attendance, assignments, syllabus and your academic record — gathered into one calm
             workspace, with an AI assistant that only reads your own records.
           </p>
 
           {/* Tactile sample prompt card with pixel atmosphere */}
-          <div className="tactile-card-strong relative mt-8 max-w-md p-4">
+          <div className="tactile-card-strong relative mt-4 max-w-md p-3">
             <div className="absolute -top-3 -right-3 hidden size-9 items-center justify-center rounded-xl border-[1.5px] border-black bg-accent shadow-[2px_2px_0_0_#000] sm:flex">
               <SparklesIcon className="size-4 text-foreground" aria-hidden="true" />
             </div>
             <div className="flex items-start gap-3">
               <div className="min-w-0 flex-1">
                 <p className="eyebrow">Ask the assistant</p>
-                <div className="mt-2 rounded-xl rounded-tl-sm border border-black/15 bg-ivory px-3.5 py-2.5 text-sm font-medium text-foreground">
+                <div className="mt-1.5 rounded-xl rounded-tl-sm border border-black/15 bg-ivory px-3.5 py-2 text-sm font-medium text-foreground">
                   “How is my attendance in each subject?”
                 </div>
-                <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+                <p className="mt-1.5 text-[0.72rem] leading-relaxed text-muted-foreground">
                   The assistant checks your live academic records and explains them clearly —
                   with sources when it searches the syllabus.
                 </p>
@@ -142,9 +146,9 @@ export default function LoginPage() {
       </section>
 
       {/* Sign-in panel */}
-      <section className="flex flex-col justify-center px-5 py-8 sm:px-8 lg:border-l lg:border-black/10 lg:bg-white/45 lg:px-12 lg:backdrop-blur-[2px] xl:px-20">
+      <section className="flex flex-col justify-center px-5 py-5 sm:px-8 lg:border-l lg:border-black/10 lg:bg-white/45 lg:px-12 lg:backdrop-blur-[2px] lg:py-6 xl:px-20">
         <div className="mx-auto w-full max-w-md">
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
+          <div className="mb-5 flex items-center gap-3 lg:hidden">
             <PixelLogo />
             <div className="leading-tight">
               <p className="font-display text-lg">Student Academic Assistant</p>
@@ -154,12 +158,12 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="mb-6">
+          <div className="mb-4">
             <p className="eyebrow">Welcome back</p>
-            <h1 className="mt-2 font-display text-4xl leading-tight sm:text-[2.6rem]">
+            <h1 className="mt-1.5 font-display text-3xl leading-tight sm:text-[2.15rem]">
               Sign in to your <span className="highlight-word">portal</span>
             </h1>
-            <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
               Use the USN and password issued by your academic office.
             </p>
           </div>
@@ -167,7 +171,7 @@ export default function LoginPage() {
           <form
             onSubmit={handleSubmit}
             noValidate
-            className="tactile-card-strong space-y-5 p-5 sm:p-6"
+            className="tactile-card-strong space-y-3.5 p-4 sm:p-5"
           >
             {error && (
               <div
@@ -179,7 +183,7 @@ export default function LoginPage() {
               </div>
             )}
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="usn" className="text-sm font-semibold text-foreground">
                 USN
               </Label>
@@ -204,7 +208,7 @@ export default function LoginPage() {
               />
             </div>
 
-            <div className="space-y-2">
+            <div className="space-y-1.5">
               <Label htmlFor="password" className="text-sm font-semibold text-foreground">
                 Password
               </Label>
@@ -256,23 +260,42 @@ export default function LoginPage() {
               )}
             </Button>
 
-            <div className="rounded-xl border border-black/10 bg-ivory/70 px-3.5 py-3 text-xs leading-relaxed text-muted-foreground">
+            <Button
+              type="button"
+              variant="outline"
+              size="lg"
+              className="w-full"
+              onClick={() => setChangePasswordOpen(true)}
+              disabled={submitting}
+            >
+              <KeyRoundIcon className="size-4" aria-hidden="true" />
+              Change Password
+            </Button>
+
+            <div className="rounded-xl border border-black/10 bg-ivory/70 px-3 py-2.5 text-xs leading-relaxed text-muted-foreground">
               <p className="flex items-start gap-2">
                 <LockKeyholeIcon className="mt-0.5 size-3.5 shrink-0" aria-hidden="true" />
                 <span>
-                  Accounts are managed by the academic office. Registration and password resets
-                  are not available here.
+                  Need a new password? Use Change Password to submit a request for administrator
+                  approval. Your current password stays active until it is approved.
                 </span>
               </p>
             </div>
           </form>
 
-          <p className="mt-5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
+          <p className="mt-3 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <ShieldCheckIcon className="size-3.5" aria-hidden="true" />
             Protected by secure cookie sessions
           </p>
         </div>
       </section>
     </main>
+    {changePasswordOpen && (
+      <ChangePasswordDialog
+        onClose={() => setChangePasswordOpen(false)}
+        initialUsn={usn}
+      />
+    )}
+    </>
   );
 }

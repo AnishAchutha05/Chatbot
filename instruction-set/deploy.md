@@ -224,7 +224,8 @@ REFRESH_TOKEN_EXPIRE_DAYS=7
 ### Frontend Environment Variables
 
 ```env
-NEXT_PUBLIC_API_URL=
+NEXT_PUBLIC_API_BASE_URL=
+NEXT_PUBLIC_ADMIN_API_URL=
 ```
 
 The following practices will be followed:

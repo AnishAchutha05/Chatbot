@@ -7,6 +7,7 @@ from typing import Any
 from fastapi import HTTPException, status
 from sqlalchemy import Select, select
 from sqlalchemy.ext.asyncio import AsyncSession
+from starlette.concurrency import run_in_threadpool
 
 from app.cache.keys import syllabus_query_key
 from app.cache.redis import cache_get_json, cache_set_json, json_safe
@@ -124,7 +125,7 @@ async def semantic_search(
             return cached
 
     try:
-        query_embedding = embed_query(query)
+        query_embedding = await run_in_threadpool(embed_query, query)
     except EmbeddingError as e:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(e))
 

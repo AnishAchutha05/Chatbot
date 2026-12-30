@@ -75,7 +75,7 @@ export function AuditLogsPage() {
             Admin <span className="highlight-word">audit trail</span>
           </>
         }
-        description="Read-only record of administrative operations. Entries capture the admin, action, entity and time — never passwords or secrets."
+        description="Read-only record of administrative and student-request events. Entries capture the actor, action, entity and time — never passwords or secrets."
         action={
           <Button type="button" variant="outline" size="sm" onClick={reload} disabled={loading}>
             <RefreshCwIcon className={loading ? "size-4 animate-spin" : "size-4"} aria-hidden="true" />
@@ -165,10 +165,12 @@ export function AuditLogsPage() {
                           {formatDateTime(item.timestamp)}
                         </TableCell>
                         <TableCell className="text-sm font-semibold">
-                          {item.admin_username}
-                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">
-                            #{item.admin_id}
-                          </span>
+                          {item.admin_username ?? "Student / system"}
+                          {item.admin_id !== null && (
+                            <span className="ml-1.5 text-xs font-normal text-muted-foreground">
+                              #{item.admin_id}
+                            </span>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Badge variant="secondary" className="font-mono text-[0.68rem]">

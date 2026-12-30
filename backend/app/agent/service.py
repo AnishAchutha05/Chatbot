@@ -155,6 +155,8 @@ async def stream_agent_turn(
         accumulated_text: list[str] = []
         final_content: Any = None
         last_response: Any = None
+        function_calls: list[Any] = []
+        tool_call_contents: list[Any] = []
 
         try:
             for chunk in stream:
@@ -167,6 +169,10 @@ async def stream_agent_turn(
                     content = getattr(candidates[0], "content", None)
                     if content is not None:
                         final_content = content
+                        chunk_function_calls = _extract_function_calls_from_content(content)
+                        if chunk_function_calls:
+                            function_calls.extend(chunk_function_calls)
+                            tool_call_contents.append(content)
 
                 if not saw_tool_call:
                     for text_delta in _iter_text_from_chunk(chunk):
@@ -191,7 +197,6 @@ async def stream_agent_turn(
             return
 
         # Tool-call turn: execute tools, then continue loop.
-        function_calls = _extract_function_calls_from_content(final_content) if final_content is not None else []
         if not function_calls and last_response is not None:
             function_calls = _extract_function_calls_from_response(last_response)
         if not function_calls:
@@ -200,7 +205,15 @@ async def stream_agent_turn(
             yield fallback or "I couldn't complete that request right now. Please try again."
             return
 
-        if final_content is not None:
+        if tool_call_contents:
+            # Preserve the actual function-call parts (including thought signatures).
+            parts = [
+                part
+                for content in tool_call_contents
+                for part in (getattr(content, "parts", None) or [])
+            ]
+            contents.append(types.Content(role="model", parts=parts))
+        elif final_content is not None:
             contents.append(final_content)
 
         response_parts = []

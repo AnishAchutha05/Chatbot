@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 from typing import Any
@@ -16,6 +17,23 @@ from fastapi import HTTPException, Request, Response, status
 from app.core.config import settings
 
 _password_hasher = PasswordHasher()  # Argon2id by default in argon2-cffi
+
+
+def validate_password_strength(value: str) -> str:
+    """Shared password policy for student credentials and password-change requests."""
+    if len(value) < 12:
+        raise ValueError("Password must be at least 12 characters long.")
+    if len(value) > 128:
+        raise ValueError("Password must be at most 128 characters long.")
+    if not re.search(r"[a-z]", value):
+        raise ValueError("Password must include a lowercase letter.")
+    if not re.search(r"[A-Z]", value):
+        raise ValueError("Password must include an uppercase letter.")
+    if not re.search(r"\d", value):
+        raise ValueError("Password must include a number.")
+    if not re.search(r"[^A-Za-z0-9]", value):
+        raise ValueError("Password must include a symbol.")
+    return value
 
 
 def hash_password(password: str) -> str:

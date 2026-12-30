@@ -2,31 +2,15 @@
 
 from __future__ import annotations
 
-import re
 from datetime import datetime, timezone
 from typing import Literal
 
 from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.auth.security import validate_password_strength
+
 ACCOUNT_STATUS_VALUES = ("active", "disabled")
 RESET_STATUS_VALUES = ("pending", "completed", "rejected")
-
-
-def validate_password_strength(value: str) -> str:
-    """Shared password policy for provisioned/reset student credentials."""
-    if len(value) < 12:
-        raise ValueError("Password must be at least 12 characters long.")
-    if len(value) > 128:
-        raise ValueError("Password must be at most 128 characters long.")
-    if not re.search(r"[a-z]", value):
-        raise ValueError("Password must include a lowercase letter.")
-    if not re.search(r"[A-Z]", value):
-        raise ValueError("Password must include an uppercase letter.")
-    if not re.search(r"\d", value):
-        raise ValueError("Password must include a number.")
-    if not re.search(r"[^A-Za-z0-9]", value):
-        raise ValueError("Password must include a symbol.")
-    return value
 
 
 def _clean_required_text(value: str, *, label: str, max_length: int) -> str:
@@ -467,6 +451,8 @@ class PasswordResetRequestItem(BaseModel):
     resolved_at: datetime | None = None
     resolved_by: int | None = None
     resolved_by_username: str | None = None
+    # Indicates a student-submitted proposal exists; the hash itself is never exposed.
+    has_proposed_password: bool = False
 
 
 class PasswordResetListResponse(BaseModel):
@@ -485,8 +471,8 @@ class PasswordResetApproveRequest(BaseModel):
 
 class AuditLogItem(BaseModel):
     id: int
-    admin_id: int
-    admin_username: str
+    admin_id: int | None = None
+    admin_username: str | None = None
     action: str
     entity_type: str
     entity_id: int | None = None
@@ -524,7 +510,7 @@ class DashboardResetItem(BaseModel):
 
 class DashboardActivityItem(BaseModel):
     id: int
-    admin_username: str
+    admin_username: str | None = None
     action: str
     entity_type: str
     entity_id: int | None = None

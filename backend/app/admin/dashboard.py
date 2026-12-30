@@ -139,7 +139,7 @@ async def read_dashboard(db: DBSessionDep, _admin: CurrentAdminDep) -> Dashboard
     activity_rows = (
         await db.execute(
             select(AuditLog, Admin.username)
-            .join(Admin, AuditLog.admin_id == Admin.id)
+            .outerjoin(Admin, AuditLog.admin_id == Admin.id)
             .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
             .limit(8)
         )

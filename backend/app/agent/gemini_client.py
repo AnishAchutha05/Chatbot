@@ -21,14 +21,24 @@ def get_gemini_client():
     return genai.Client(api_key=settings.gemini_api_key)
 
 
-def build_generate_config(*, tool_declarations: list[dict], system_instruction: str) -> Any:
+def build_generate_config(
+    *,
+    tool_declarations: list[dict],
+    system_instruction: str,
+    thinking_level: str = "LOW",
+) -> Any:
     from google.genai import types
 
-    return types.GenerateContentConfig(
-        system_instruction=system_instruction,
-        tools=[types.Tool(function_declarations=tool_declarations)],
-        temperature=0.2,
-    )
+    config_kwargs: dict[str, Any] = {
+        "system_instruction": system_instruction,
+        "tools": [types.Tool(function_declarations=tool_declarations)],
+    }
+    try:
+        config_kwargs["thinking_config"] = types.ThinkingConfig(thinking_level=thinking_level)
+    except Exception:
+        # Compatibility fallback: omit thinking_config if the SDK/model rejects it.
+        pass
+    return types.GenerateContentConfig(**config_kwargs)
 
 
 def generate_content(*, client: Any, model: str, contents: list[Any], config: Any):

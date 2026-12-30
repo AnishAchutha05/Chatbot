@@ -130,8 +130,10 @@
   --color-terracotta-soft: var(--terracotta-soft);
 
   --font-sans: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
-  --font-display: var(--font-davinci), "Davinci", Georgia, serif;
-  --font-heading: var(--font-davinci), "Davinci", Georgia, serif;
+  --font-display: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+  --font-heading: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+  --font-serif: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+  --font-mono: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
 }
 
 @layer base {
@@ -155,9 +157,9 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-davinci), "Davinci", Georgia, serif;
-    font-weight: 400;
-    letter-spacing: 0.01em;
+    font-family: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+    font-weight: 600;
+    letter-spacing: -0.015em;
   }
 
   ::selection {
@@ -174,8 +176,9 @@
 /* ---------- Reusable visual vocabulary (unlayered so they win over utilities when needed) ---------- */
 
 .font-display {
-  font-family: var(--font-davinci), "Davinci", Georgia, serif;
-  font-weight: 400;
+  font-family: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+  font-weight: 600;
+  letter-spacing: -0.02em;
 }
 
 .eyebrow {
@@ -191,7 +194,7 @@
   position: relative;
   display: inline-block;
   z-index: 0;
-  font-family: var(--font-davinci), "Davinci", Georgia, serif;
+  font-family: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
 }
 
 .highlight-word::after {
@@ -403,7 +406,8 @@
 .assistant-markdown h2,
 .assistant-markdown h3,
 .assistant-markdown h4 {
-  font-family: var(--font-davinci), "Davinci", Georgia, serif;
+  font-family: var(--font-google-sans-flex), "Google Sans Flex", system-ui, sans-serif;
+  font-weight: 600;
   font-size: 1.05rem;
   line-height: 1.3;
   margin-top: 1rem;

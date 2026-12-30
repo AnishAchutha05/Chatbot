@@ -32,9 +32,9 @@ class AuditLog(Base):
     __tablename__ = "audit_logs"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
-    admin_id: Mapped[int] = mapped_column(
+    admin_id: Mapped[int | None] = mapped_column(
         ForeignKey("admins.id", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
         index=True,
     )
     action: Mapped[str] = mapped_column(String(255), nullable=False)
@@ -46,4 +46,4 @@ class AuditLog(Base):
         server_default=func.now(),
     )
 
-    admin: Mapped["Admin"] = relationship(back_populates="audit_logs")
+    admin: Mapped["Admin | None"] = relationship(back_populates="audit_logs")

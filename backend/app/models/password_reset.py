@@ -1,4 +1,4 @@
-"""Password reset request model (metadata only; no passwords stored)."""
+"""Password reset request model (metadata plus optional Argon2id password hash)."""
 
 from __future__ import annotations
 
@@ -25,6 +25,9 @@ class PasswordResetRequest(Base):
         index=True,
     )
     status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    # Argon2id hash of the student's proposed new password; never plaintext.
+    # Cleared when the request is approved or rejected.
+    proposed_password_hash: Mapped[str | None] = mapped_column(String(255), nullable=True)
     requested_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,

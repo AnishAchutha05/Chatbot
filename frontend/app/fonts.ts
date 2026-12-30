@@ -1,20 +1,6 @@
 import localFont from "next/font/local";
 
-/** Local display face — titles, headings, subheadings and highlighted words. */
-export const davinci = localFont({
-  src: [
-    {
-      path: "../public/fonts/Davinci/Davinci.ttf",
-      weight: "400",
-      style: "normal",
-    },
-  ],
-  variable: "--font-davinci",
-  display: "swap",
-  fallback: ["Georgia", "serif"],
-});
-
-/** Local variable body face — all remaining interface and data text. */
+/** Local variable face used for all interface and display text. */
 export const googleSansFlex = localFont({
   src: [
     {

@@ -41,7 +41,7 @@ async def list_audit_logs(
 
     stmt = (
         select(AuditLog, Admin.username)
-        .join(Admin, AuditLog.admin_id == Admin.id)
+        .outerjoin(Admin, AuditLog.admin_id == Admin.id)
         .order_by(AuditLog.timestamp.desc(), AuditLog.id.desc())
         .offset((page - 1) * page_size)
         .limit(page_size)

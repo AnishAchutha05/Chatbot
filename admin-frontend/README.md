@@ -10,7 +10,7 @@ Student APIs.
 ## Local setup
 
 1. Start PostgreSQL and Redis (the repository's `docker-compose.yml` is sufficient).
-2. From `backend/`, configure the environment (see `.env.example`):
+2. Configure the repository-root `.env` (see `.env.example`):
    - `ADMIN_CORS_ORIGINS=http://localhost:3100,http://127.0.0.1:3100`
    - optionally `ADMIN_JWT_SECRET_KEY` (otherwise derived from `JWT_SECRET_KEY`)
    - optionally `ADMIN_ACCESS_TOKEN_EXPIRE_MINUTES` (default 60)
