@@ -1,63 +1,32 @@
-from typing import Any, Literal
+"""Chat schemas."""
+
+from __future__ import annotations
+
+from datetime import datetime
 
 from pydantic import BaseModel, Field
 
-from app.schemas.common import ProviderName
-
-
-class ChatOptions(BaseModel):
-    web_search: bool = False
-
 
 class ChatRequest(BaseModel):
-    message: str = Field(..., min_length=1)
-    conversation_id: str | None = None
-    provider: ProviderName
-    model: str = Field(..., min_length=1)
-    options: ChatOptions = Field(default_factory=ChatOptions)
+    message: str = Field(..., min_length=1, max_length=4000)
+    conversation_id: int | None = None
 
 
-class SourceItem(BaseModel):
-    title: str
-    url: str
-    snippet: str | None = None
-    source_type: str | None = None  # e.g. "web" | "faq"
-    category: str | None = None
-    question: str | None = None
-    source: str | None = None
-
-
-class ChatMessage(BaseModel):
-    id: str
-    role: Literal["user", "assistant"]
-    content: str
-    created_at: str
-    sources: list[SourceItem] = Field(default_factory=list)
-
-
-class ConversationSummary(BaseModel):
-    id: str
-    title: str
-    created_at: str
-    updated_at: str
-    provider: ProviderName | None = None
-    model: str | None = None
-
-
-class ConversationDetail(ConversationSummary):
-    messages: list[ChatMessage] = Field(default_factory=list)
-
-
-class CreateConversationRequest(BaseModel):
+class ConversationResponse(BaseModel):
+    id: int
     title: str | None = None
-    provider: ProviderName | None = None
-    model: str | None = None
+    created_at: datetime
 
 
-class ConversationListResponse(BaseModel):
-    conversations: list[ConversationSummary]
+class MessageResponse(BaseModel):
+    id: int
+    role: str
+    content: str
+    created_at: datetime
 
 
-class SSEEvent(BaseModel):
-    type: str
-    data: dict[str, Any]
+class ConversationDetailResponse(BaseModel):
+    id: int
+    title: str | None = None
+    created_at: datetime
+    messages: list[MessageResponse]

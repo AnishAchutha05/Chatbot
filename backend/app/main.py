@@ -1,102 +1,74 @@
+"""FastAPI application entry point (Layer 3: Auth & Security)."""
+
 from __future__ import annotations
 
-import asyncio
 import logging
-from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
-from app.api.router import api_router
+from app.api.v1.endpoints.health import router as health_router
+from app.api.v1.router import api_v1_router
 from app.core.config import settings
-from app.core.exceptions import AppError
 
-logging.basicConfig(
-    level=logging.DEBUG if settings.debug else logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
-# Avoid leaking API keys in request URLs.
-logging.getLogger("httpx").setLevel(logging.WARNING)
-logging.getLogger("httpcore").setLevel(logging.WARNING)
 logger = logging.getLogger(__name__)
 
+app = FastAPI(
+    title=settings.app_name,
+    version="0.3.0",
+    description="Student Academic Assistant backend (Layer 3: Authentication & Security).",
+)
 
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    # Auto-seed academic FAQs when DB is empty (needs Gemini key configured).
-    async def _seed():
-        try:
-            from app.services.seed_service import seed_academic_faqs_if_empty
-            result = await seed_academic_faqs_if_empty()
-            logger.info("Startup FAQ seed check: %s", result)
-        except Exception as e:
-            logger.warning("Startup FAQ seed skipped: %s", e)
+# Restricted CORS for frontend integration (cookie auth requires explicit origins + credentials).
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Content-Type", settings.csrf_header_name],
+)
 
-    asyncio.create_task(_seed())
-    yield
+# Health endpoints (operational)
+app.include_router(health_router)
+
+# Versioned public/student API
+app.include_router(api_v1_router, prefix=settings.api_v1_prefix)
 
 
-def create_app() -> FastAPI:
-    app = FastAPI(
-        title=settings.app_name,
-        version="0.1.0",
-        description="Backend for ExamAssist (academic study assistant with HF/local embeddings + RAG).",
-        lifespan=lifespan,
+@app.exception_handler(HTTPException)
+async def http_exception_handler(_request: Request, exc: HTTPException) -> JSONResponse:
+    detail = exc.detail if isinstance(exc.detail, str) else "Request failed."
+    return JSONResponse(
+        status_code=exc.status_code,
+        content={"detail": detail},
+        headers=exc.headers,
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=[settings.frontend_origin, "http://localhost:3000", "http://127.0.0.1:3000"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-        expose_headers=["*"],
+
+@app.exception_handler(RequestValidationError)
+async def validation_exception_handler(_request: Request, exc: RequestValidationError) -> JSONResponse:
+    # Return a consistent, client-safe error shape without exposing internals.
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": "Validation error.",
+            "errors": [
+                {
+                    "field": ".".join(str(loc) for loc in err.get("loc", []) if loc != "body"),
+                    "message": err.get("msg", "Invalid value."),
+                }
+                for err in exc.errors()
+            ],
+        },
     )
 
-    @app.exception_handler(AppError)
-    async def app_error_handler(_: Request, exc: AppError) -> JSONResponse:
-        return JSONResponse(
-            status_code=exc.status_code,
-            content={
-                "error": {
-                    "code": exc.code,
-                    "message": exc.message,
-                    "details": exc.details,
-                }
-            },
-        )
 
-    @app.exception_handler(RequestValidationError)
-    async def validation_error_handler(_: Request, exc: RequestValidationError) -> JSONResponse:
-        return JSONResponse(
-            status_code=422,
-            content={
-                "error": {
-                    "code": "VALIDATION_ERROR",
-                    "message": "Invalid request.",
-                    "details": {"issues": exc.errors()},
-                }
-            },
-        )
-
-    @app.exception_handler(Exception)
-    async def unhandled_error_handler(_: Request, exc: Exception) -> JSONResponse:
-        logger.exception("Unhandled error: %s", exc.__class__.__name__)
-        return JSONResponse(
-            status_code=500,
-            content={
-                "error": {
-                    "code": "INTERNAL_SERVER_ERROR",
-                    "message": "An unexpected error occurred.",
-                    "details": {},
-                }
-            },
-        )
-
-    app.include_router(api_router, prefix=settings.api_v1_prefix)
-    return app
-
-
-app = create_app()
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception) -> JSONResponse:
+    logger.exception("Unhandled server error")
+    return JSONResponse(
+        status_code=500,
+        content={"detail": "Internal server error."},
+    )

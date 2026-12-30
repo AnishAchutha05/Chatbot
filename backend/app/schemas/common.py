@@ -1,21 +1,22 @@
-from typing import Any, Literal
+"""Common API schemas."""
+
+from __future__ import annotations
+
+from typing import Any
 
 from pydantic import BaseModel, Field
 
 
-ProviderName = Literal["openai", "gemini", "anthropic", "openrouter"]
-
-
 class ErrorResponse(BaseModel):
-    error: dict[str, Any]
+    detail: str = Field(..., description="Human-readable error message")
 
 
 class HealthResponse(BaseModel):
-    status: str = "ok"
-    app_name: str
-    environment: str
-
-
-class StatusResponse(BaseModel):
     status: str
-    message: str | None = None
+    service: str
+
+
+class DatabaseHealthResponse(BaseModel):
+    status: str
+    database: str
+    detail: str | None = None

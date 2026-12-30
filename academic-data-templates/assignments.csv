@@ -1,0 +1,5 @@
+subject_code,title,description,deadline
+BCS303,Demonstration Assignment 1 — CPU Scheduling Simulation,"Dummy/demonstration assignment for testing the Student Academic Assistant. Compare FCFS, SJF, and Round Robin scheduling for a given workload and report waiting and turnaround times.",2027-01-20T17:00:00+05:30
+BCS502,Demonstration Assignment 2 — Subnetting and Routing Analysis,Dummy/demonstration assignment for testing the Student Academic Assistant. Design an IP subnet plan and analyze static and dynamic routing behavior for a small network.,2027-01-27T17:00:00+05:30
+BCS503,Demonstration Assignment 3 — DFA and Regular Expression Design,"Dummy/demonstration assignment for testing the Student Academic Assistant. Construct a DFA for a specified language, derive a regular expression, and justify equivalence.",2027-02-03T17:00:00+05:30
+BCS701,Demonstration Assignment 4 — Smart Sensor Node Design,"Dummy/demonstration assignment for testing the Student Academic Assistant. Propose an IoT sensor node architecture with sensing, connectivity, power, and security considerations.",2027-02-10T17:00:00+05:30
